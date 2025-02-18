@@ -1,4 +1,6 @@
-image: registry.secoder.net/tool/deployer
+# TODO Start: [Student] Change registry to your Secoder instance
+image: registry.spring25{a|b}.secoder.net/tool/deployer
+# TODO End: [Student] Change registry to your Secoder instance
 
 stages:
   - build
@@ -35,7 +37,9 @@ unit-test:
     # TODO End: [Student] Migrate and run tests
   after_script:
     - SUFFIX=$RANDOM
-    - curl "http://api.secoder.net/static/sonar-scanner.tar.gz" -s -o "/tmp/sonar-$SUFFIX.tar.gz"
+    # TODO Start: [Student] Secoder URL
+    - curl "http://api.spring25{a|b}.secoder.net/static/sonar-scanner.tar.gz" -s -o "/tmp/sonar-$SUFFIX.tar.gz"
+    # TODO End: [Student] Secoder URL
     - tar -xf "/tmp/sonar-$SUFFIX.tar.gz"  -C /opt
     - /opt/sonar-scanner/bin/sonar-scanner
 
