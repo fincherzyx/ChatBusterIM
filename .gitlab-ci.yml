@@ -1,4 +1,6 @@
-image: registry.secoder.net/tool/deployer
+# TODO Start: [Student] Change registry to your Secoder instance
+image: registry.spring25{a|b}.secoder.net/tool/deployer
+# TODO End: [Student] Change registry to your Secoder instance
 
 stages:
   - build
