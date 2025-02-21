@@ -39,8 +39,10 @@ unit-test:
     - SUFFIX=$RANDOM
     # TODO Start: [Student] Secoder URL
     - curl "http://api.spring25{a|b}.secoder.net/static/sonar-scanner.tar.gz" -s -o "/tmp/sonar-$SUFFIX.tar.gz"
-    # TODO End: [Student] Secoder URL
     - tar -xf "/tmp/sonar-$SUFFIX.tar.gz"  -C /opt
+    - sed -i 's/sonarqube.secoder.net/sonarqube.spring25{a|b}.secoder.net/g' /opt/sonar-scanner/conf/sonar-scanner.properties
+    - sed -i 's/api.secoder.net/api.spring25{a|b}.secoder.net/g' /opt/sonar-scanner/bin/sonar-scanner
+    # TODO End: [Student] Secoder URL
     - /opt/sonar-scanner/bin/sonar-scanner
 
 deploy:
