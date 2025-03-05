@@ -28,7 +28,16 @@ def login(req: HttpRequest):
     # If the user does not exist, create a new user and save; while if the user exists, check the password
     # If new user or checking success, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
     # Else return request_failed with code 2, "Wrong password", http status code 401
-    
+    if not User.objects.filter(name=username).exists():
+        user = User(name=username, password=password)
+        user.save()
+        return request_success({"token": generate_jwt_token(username)})
+    else:
+        user = User.objects.get(name=username)
+        if user.password == password:
+            return request_success({"token": generate_jwt_token(username)})
+        else:
+            return request_failed(2, "Wrong password", status_code= 401)
     return request_failed(1, "Not implemented", 501)
     # TODO End: [Student] Finish the login function according to the comments above
 
@@ -36,19 +45,22 @@ def login(req: HttpRequest):
 def check_for_board_data(body):
     board = require(body, "board", "string", err_msg="Missing or error type of [board]")
     # TODO Start: [Student] add checks for type of boardName and userName
-    board_name = ""
-    user_name = ""
+    board_name = require(body, "boardName", "string", err_msg="Missing or error type of [boardName]")
+    user_name = require(body, "userName", "string", err_msg="Missing or error type of [userName]")
+    
     # TODO End: [Student] add checks for type of boardName and userName
     
     assert 0 < len(board_name) <= 50, "Bad length of [boardName]"
     
     # TODO Start: [Student] add checks for length of userName and board
-    
+    assert 0 < len(user_name) <=50, "Bad length of [userName]"
+    assert len(board) == 2500, "Bad length of [board]"
     # TODO End: [Student] add checks for length of userName and board
     
     
     # TODO Start: [Student] add more checks (you should read API docs carefully)
-    
+    for i,char in enumerate(board):
+        assert char in ['0','1'] ,"Invalid char in [board]"
     # TODO End: [Student] add more checks (you should read API docs carefully)
     
     return board, board_name, user_name
@@ -74,13 +86,29 @@ def boards(req: HttpRequest):
         body = json.loads(req.body.decode("utf-8"))
         
         # TODO Start: [Student] Finish the board view function according to the comments below
-        
+        if check_jwt_token(jwt_token) is None:
+            return request_failed(2, "Invalid or expired JWT", status_code = 401)
         # First check jwt_token. If not exists, return code 2, "Invalid or expired JWT", http status code 401
-        
+        board_state, board_name, user_name = check_for_board_data(body)
+        jwt_token_payload = check_jwt_token(jwt_token)
+        if jwt_token_payload["username"] != user_name:
+            return request_failed(3, "Permission denied", status_code= 403)
         # Then invoke `check_for_board_data` to check the body data and get the board_state, board_name and user_name. Check the user_name with the username in jwt_token_payload. If not match, return code 3, "Permission denied", http status code 403
-        
+        user = User.objects.filter(name=user_name).first()
         # Find the corresponding user instance by user_name. We can assure that the user exists.
-        
+        board = Board.objects.filter(board_name=board_name, user=user).first()
+        if board is None:
+            board = Board(board_state=board_state, board_name=board_name, user=user)
+            return_data={
+                "isCreate": True
+            }
+        else:
+            board.board_state = board_state
+            return_data={
+                "isCreate": False
+            }
+        board.save()
+        return request_success(return_data)
         # We lookup if the board with the same name and the same user exists.
         ## If not exists, new an instance of Board type, then save it to the database.
         ## If exists, change corresponding value of current `board`, then save it to the database.
@@ -113,6 +141,17 @@ def boards_index(req: HttpRequest, index: any):
     
     elif req.method == "DELETE":
         # TODO Start: [Student] Finish the board_index view function
+        board = Board.objects.filter(id=idx).first() 
+        jwt_token = req.headers.get("Authorization")
+        if board:
+            if check_jwt_token(jwt_token) is None:
+                return request_failed(2, "Invalid or expired JWT", status_code=401)
+            if board.user.name != check_jwt_token(jwt_token)["username"]:
+                return request_failed(3, "Cannot delete board of other users", status_code=403)
+            board.delete()
+            return request_success()    
+        else:
+            return request_failed(1, "Board not found", status_code=404)
         return request_failed(1, "Not implemented", 501)
         # TODO End: [Student] Finish the board_index view function
     
@@ -121,5 +160,24 @@ def boards_index(req: HttpRequest, index: any):
 
 
 # TODO Start: [Student] Finish view function for user_board
-
+@CheckRequire
+def user_board(req: HttpRequest, username: any):
+    if req.method == "GET":
+        if not isinstance(username, str) or not (1 <= len(username) <= 50):
+            return request_failed(1, "Bad param [username]", status_code=400)
+        user = User.objects.filter(name=username).first()
+        if user is not None:
+            boards = Board.objects.filter(user__name=username).order_by('-created_time')
+            return_data = {
+                "userName": username,
+                "boards": [
+                    return_field(board.serialize(), ["id", "boardName", "createdAt", "userName"])
+                    for board in boards
+                ],
+            }
+            return request_success(return_data)
+        else:
+            return request_failed(1, "User not found", status_code=404)
+    else:
+        return BAD_METHOD
 # TODO End: [Student] Finish view function for user_board

@@ -13,7 +13,7 @@ def request_success(data={}):
         "code": 0,
         "info": "Succeed",
         **data
-    })
+    },status = 200)
 
 
 def return_field(obj_dict, field_list):

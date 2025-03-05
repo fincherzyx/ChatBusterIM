@@ -1,15 +1,18 @@
 # TODO Start: [Student] Complete Dockerfile
-FROM scratch
 
-ENV . .
+FROM python:3.11
 
-WORKDIR /
+ENV DEPLOY=1
 
-COPY / /
+WORKDIR /app
 
-RUN true
+COPY . /app
 
-EXPOSE 0
+RUN pip install -i https://pypi-cache-sepi.app.spring25a.secoder.net/simple -r requirements.txt
 
-CMD []
+
+
+EXPOSE 80
+
+CMD ['sh','start.sh']
 # TODO End: [Student] Complete Dockerfile
