@@ -8,8 +8,6 @@ pytest
 pytest-django
 coverage
 
-# TODO Start: [Student] Add dependency on uWSGI
 # uWSGI is a fast, self-healing and developer-friendly web server
 # https://uwsgi-docs.readthedocs.io/en/latest/
 uwsgi
-# TODO End: [Student] Add dependency on uWSGI
