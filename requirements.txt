@@ -11,3 +11,9 @@ coverage
 # uWSGI is a fast, self-healing and developer-friendly web server
 # https://uwsgi-docs.readthedocs.io/en/latest/
 uwsgi
+
+djangorestframework
+channels
+channels_redis
+# add dependence for websocket
+
