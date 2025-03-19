@@ -37,7 +37,6 @@ ALLOWED_HOSTS = [
 # Application definition
 
 INSTALLED_APPS = [
-    'board',
     'user',
     'chat',
     'django.contrib.admin',
