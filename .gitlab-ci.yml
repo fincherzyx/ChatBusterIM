@@ -27,7 +27,7 @@ unit-test:
   stage: test
   before_script:
     # TODO Start: [Student] Install dependencies
-    - pip install -i https://tuna.tsinghua.edu.cn/simple -r requirements.txt
+    - pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
     # TODO End: [Student] Install dependencies
   script:
     # TODO Start: [Student] Migrate and run tests
