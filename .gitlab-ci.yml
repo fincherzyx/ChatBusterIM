@@ -17,7 +17,7 @@ build:
     - deployer build
   # TODO Start: [Student] Set as only main
   only:
-    - feature-login-update
+    - master
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -52,5 +52,5 @@ deploy:
     - deployer --server https://deployer.spring25b.secoder.net/api dyno replace backend $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG gitlab-ci-token $REGISTRY_PWD
   # TODO Start: [Student] Set as only main
   only:
-    - feature-login-update
+    - master
   # TODO End: [Student] Set as only main
