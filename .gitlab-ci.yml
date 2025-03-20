@@ -18,6 +18,7 @@ build:
   # TODO Start: [Student] Set as only main
   only:
     - master
+    - feature-login-update
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -52,6 +53,15 @@ deploy:
     - export DEPLOY_TOKEN=$DEPLOY_TOKEN
     - deployer --server https://deployer.spring25b.secoder.net/api dyno replace backend $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG gitlab-ci-token $REGISTRY_PWD
   # TODO Start: [Student] Set as only main
+    - |
+      if grep -q "success" deploy_output.log; then
+        echo "部署成功！"
+      else
+        echo "部署失败！请检查 deployer 输出日志。"
+        cat deploy_output.log
+        exit 1
+      fi
   only:
     - master
+    - feature-login-update
   # TODO End: [Student] Set as only main
