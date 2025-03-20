@@ -13,5 +13,7 @@ RUN pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
 
 EXPOSE 80
 
-CMD ['sh','start.sh']
+RUN chmod +x start.sh
+
+CMD ["sh","-c","./start.sh"]
 # TODO End: [Student] Complete Dockerfile
