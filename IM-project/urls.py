@@ -18,6 +18,6 @@ from django.urls import path, include
 
 urlpatterns = [
     # path('', include("board.urls")),
-    path('', include("user.urls")),  
+    path('api/', include("user.urls")),  
     # path('', include("chat.urls")),
 ]
