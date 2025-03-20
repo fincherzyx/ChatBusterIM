@@ -51,8 +51,7 @@ deploy:
   script:
     - export DEPLOY_ENV=$GITLAB_USER_LOGIN
     - export DEPLOY_TOKEN=$DEPLOY_TOKEN
-    - export API_SERVER="https://deployer.spring25b.secoder.net/api"
-    - deployer dyno replace backend $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG gitlab-ci-token $REGISTRY_PWD
+    - deployer --server "https://deployer.spring25b.secoder.net/api" dyno replace backend $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG gitlab-ci-token $REGISTRY_PWD
   # TODO Start: [Student] Set as only main
   only:
     - master
