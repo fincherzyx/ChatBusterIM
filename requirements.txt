@@ -17,3 +17,5 @@ channels
 channels_redis
 # add dependence for websocket
 
+dotenv
+# add dependence for environment variables
