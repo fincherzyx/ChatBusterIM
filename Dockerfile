@@ -10,7 +10,6 @@ COPY . /app
 
 RUN pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
 
-
 EXPOSE 80
 
 CMD ["sh","start.sh"]

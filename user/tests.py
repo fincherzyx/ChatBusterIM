@@ -46,21 +46,7 @@ class BoardTests(TestCase):
                 "exp": int(time.time()) + EXPIRE_IN_SECONDS,
                 "data": {"username": username},
             }
-        return {"HTTP_AUTHORIZATION": self.generate_jwt_token(username, payload, salt)}
-
-    # def post_board(self, board_state, board_name, user_name, headers):
-    #     payload = {"board": board_state, "boardName": board_name, "userName": user_name}
-
-    #     payload = {k: v for k, v in payload.items() if v is not None}
-    #     return self.client.post(
-    #         "/boards", data=payload, content_type="application/json", **headers
-    #     )
-
-    # def get_board_index(self, index):
-    #     return self.client.get(f"/boards/{index}")
-
-    # def delete_board_index(self, index, headers):
-    #     return self.client.delete(f"/boards/{index}", **headers)
+        return {"HTTP_AUTHORIZATION": "Bearer " + self.generate_jwt_token(username, payload, salt)}
 
     # ! Test section
     # * Tests for login view

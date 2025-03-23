@@ -10,6 +10,7 @@ stages:
 build:
   stage: build
   script:
+    - echo "SECRET_KEY=${SECRET_KEY}" > .env
     - export BUILD_IMAGE_NAME=$CI_REGISTRY_IMAGE
     - export BUILD_IMAGE_TAG=$CI_COMMIT_REF_SLUG
     - export BUILD_IMAGE_USERNAME=$CI_REGISTRY_USER
@@ -18,7 +19,6 @@ build:
   # TODO Start: [Student] Set as only main
   only:
     - master
-    - feature-login-update
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -54,5 +54,4 @@ deploy:
   # TODO Start: [Student] Set as only main
   only:
     - master
-    - feature-login-update
   # TODO End: [Student] Set as only main
