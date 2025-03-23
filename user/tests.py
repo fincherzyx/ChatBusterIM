@@ -48,19 +48,19 @@ class BoardTests(TestCase):
             }
         return {"HTTP_AUTHORIZATION": self.generate_jwt_token(username, payload, salt)}
 
-    def post_board(self, board_state, board_name, user_name, headers):
-        payload = {"board": board_state, "boardName": board_name, "userName": user_name}
+    # def post_board(self, board_state, board_name, user_name, headers):
+    #     payload = {"board": board_state, "boardName": board_name, "userName": user_name}
 
-        payload = {k: v for k, v in payload.items() if v is not None}
-        return self.client.post(
-            "/boards", data=payload, content_type="application/json", **headers
-        )
+    #     payload = {k: v for k, v in payload.items() if v is not None}
+    #     return self.client.post(
+    #         "/boards", data=payload, content_type="application/json", **headers
+    #     )
 
-    def get_board_index(self, index):
-        return self.client.get(f"/boards/{index}")
+    # def get_board_index(self, index):
+    #     return self.client.get(f"/boards/{index}")
 
-    def delete_board_index(self, index, headers):
-        return self.client.delete(f"/boards/{index}", **headers)
+    # def delete_board_index(self, index, headers):
+    #     return self.client.delete(f"/boards/{index}", **headers)
 
     # ! Test section
     # * Tests for login view
@@ -76,11 +76,60 @@ class BoardTests(TestCase):
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2)
+    
+    def test_login_non_existing_user(self):
+        data = {"userName": "NonExistingUser", "password": "123456"}
+        res = self.client.post("/login", data=data, content_type="application/json")
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 2)
+    
+    def test_login_ilegal_method(self):
+        res = self.client.get("/login")
+        self.assertEqual(res.status_code, 405)
+        self.assertEqual(res.json()["code"], -3)
 
-    def test_login_new_user(self):
+    def test_login_ilegal_username(self):
+        data = {"user": 123, "password": "123456"}
+        res = self.client.post("/login", data=data, content_type="application/json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["code"], -2)
+
+    def test_register_new_user(self):
         data = {"userName": "NewUser", "password": "123456"}
         res = self.client.post("/register", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         self.assertTrue(res.json()["token"].count(".") == 2)
         self.assertTrue(User.objects.filter(name="NewUser").exists())
+    
+    def test_register_existing_user(self):
+        data = {"userName": "Ashitemaru", "password": "123456"}
+        res = self.client.post("/register", data=data, content_type="application/json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["code"], 1)
+
+    def test_existing_user_info(self):
+        headers = self.generate_header("Ashitemaru")
+        res = self.client.post("/info", **headers)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+
+    def test_non_existing_user_info(self):
+        headers = self.generate_header("NonExistingUser")
+        res = self.client.post("/info", **headers)
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"],5)
+
+    def test_verify_non_existing_user(self):
+        headers = self.generate_header("NonExistingUser")
+        data = {"userName": "NewUser", "password": "123456"}
+        res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 5)
+
+    def test_verify_existing_user_wrong_password(self):
+        data = {"userName": "NewUser", "password": "123333"}
+        headers = self.generate_header("Ashitemaru")
+        res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 2)

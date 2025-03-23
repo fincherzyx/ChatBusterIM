@@ -83,3 +83,77 @@ def login(req: HttpRequest):
 def logout(req: HttpRequest):
     django_logout(req)
     return request_success("Logout succeed")
+
+# password verification
+
+@CheckRequire
+def info(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    token = req.headers.get("Authorization")
+    if not token:
+        return request_failed(3, "Token not found", status_code=401)
+
+    # Check the token
+    user_data = check_jwt_token(token)
+    if user_data is None:
+        return request_failed(4, "Token invalid", status_code=401)
+
+    # Get the user object
+    try:
+        user = User.objects.get(name=user_data["username"])
+        return request_success(user.serialize())
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
+
+@CheckRequire
+def verify(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    
+    token = req.headers.get("Authorization")
+    if not token:
+        return request_failed(3, "Token not found", status_code=401)
+
+    # Check the token
+    user_data = check_jwt_token(token)
+    if user_data is None:
+        return request_failed(4, "Token invalid", status_code=401)
+
+    # Get the user object
+    try:
+        user = User.objects.get(name=user_data["username"])
+        if user.password != require(
+            json.loads(req.body.decode("utf-8")), "password", "string", err_msg="Missing or error type of [password]"
+        ):
+            return request_failed(2, "Wrong password", status_code=401)
+        return request_success("Password correct")
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
+    
+def account(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    
+    token = req.headers.get("Authorization")
+    if not token:
+        return request_failed(3, "Token not found", status_code=401)
+
+    # Check the token
+    user_data = check_jwt_token(token)
+    if user_data is None:
+        return request_failed(4, "Token invalid", status_code=401)
+    
+    try:
+        user = User.objects.get(name=user_data["username"])
+        if req.POST["newPassword"] != '':
+            user.password = req.POST["newPassword"]
+        user.name= req.POST["userName"]
+        user.email= req.POST["email"]
+        user.save()
+        return request_success(generate_jwt_token(user.name))
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
+

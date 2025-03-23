@@ -12,6 +12,7 @@ class User(models.Model):
     name = models.CharField(max_length=MAX_CHAR_LENGTH, unique=True)
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
     created_time = models.FloatField(default=utils_time.get_timestamp)
+    email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
     friends = models.ManyToManyField("self", blank=True, symmetrical=False)
     avatar = models.CharField(max_length=MAX_CHAR_LENGTH, default="default.png")
     # id, BigAutoField, primary_key=True
@@ -27,10 +28,11 @@ class User(models.Model):
     def serialize(self):
         return {
             "id": self.id,
-            "name": self.name,
+            "username": self.name,
             "createdAt": self.created_time,
+            "email": self.email,
             "avatar": self.avatar,
-            "friends": [return_field(friend.serialize(), ["id", "name", "avatar"]) for friend in self.friends.all()]
+            "friends": [return_field(friend.serialize(), ["id", "username", "avatar"]) for friend in self.friends.all()]
         }
 
     def __str__(self) -> str:
