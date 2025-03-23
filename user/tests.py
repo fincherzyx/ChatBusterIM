@@ -136,8 +136,8 @@ class BoardTests(TestCase):
     
     def test_account_user_not_exist(self):
         headers = self.generate_header("NonExistingUser")
-        data = {"userName": "NewUser", "password": "123333"}
-        res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
+        data = {"userName": "NewUser", "newPassword": "123333", "email": "Ash@ash.com"}
+        res = self.client.post("/account", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 5)
 
