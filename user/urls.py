@@ -8,4 +8,5 @@ urlpatterns = [
     path("logout", views.logout),
     path("info", views.info),
     path("verify", views.verify),
+    path("account", views.account),
 ]

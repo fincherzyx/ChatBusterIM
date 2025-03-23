@@ -145,15 +145,24 @@ def account(req: HttpRequest):
     user_data = check_jwt_token(token)
     if user_data is None:
         return request_failed(4, "Token invalid", status_code=401)
-    
+    body = json.loads(req.body.decode("utf-8"))
+    username = require(
+        body, "userName", "string", err_msg="Missing or error type of [userName]"
+    )
+    newpwd = require(
+        body, "newPassword", "string", err_msg="Missing or error type of [password]"
+    )
+    email = require(
+        body, "email", "string", err_msg="Missing or error type of [email]"
+    )
     try:
         user = User.objects.get(name=user_data["username"])
-        if req.POST["newPassword"] != '':
-            user.password = req.POST["newPassword"]
-        user.name= req.POST["userName"]
-        user.email= req.POST["email"]
+        if newpwd != '':
+            user.password = newpwd
+        user.name= username
+        user.email= email
         user.save()
-        return request_success(generate_jwt_token(user.name))
+        return request_success({"token": generate_jwt_token(user.name)})
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
 

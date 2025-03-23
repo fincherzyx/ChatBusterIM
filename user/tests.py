@@ -133,3 +133,18 @@ class BoardTests(TestCase):
         res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2)
+    
+    def test_account_user_not_exist(self):
+        headers = self.generate_header("NonExistingUser")
+        data = {"userName": "NewUser", "password": "123333"}
+        res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 5)
+
+    def test_account_user_exist(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"userName": "Ashitemaru", "newPassword": "123456","email": "Ash@ash.com"}
+        res = self.client.post("/account", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+    
