@@ -38,13 +38,17 @@ def register(req: HttpRequest):
     )
     avatar = "default.png"
 
+    email = require(
+        body, "email", "string", err_msg="Missing or error type of [email]"
+    )
+
     # TODO Start: [Student] Finish the register function according to the comments below
     # If the user already exists, return request_failed with code 1, "User already exists", http status code 400
     # Else create a new user and save, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
     if User.objects.filter(name=username).exists():
         return request_failed(1, "User already exists", status_code=400)
     else:
-        user = User(name=username, password=password, avatar=avatar)
+        user = User(name=username, password=password, avatar=avatar,email= email)
         user.save()
         return request_success({"token": generate_jwt_token(username)})
     # TODO End: [Student] Finish the register function according to the comments above
