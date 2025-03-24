@@ -15,7 +15,7 @@ from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode
 class BoardTests(TestCase):
     # Initializer
     def setUp(self):
-        holder = User.objects.create(name="Ashitemaru", password="123456")
+        holder = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
 
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
@@ -81,7 +81,7 @@ class BoardTests(TestCase):
         self.assertEqual(res.json()["code"], -2)
 
     def test_register_new_user(self):
-        data = {"userName": "NewUser", "password": "123456"}
+        data = {"userName": "NewUser", "password": "123456","email": "new@mail.com"}
         res = self.client.post("/register", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
@@ -89,7 +89,7 @@ class BoardTests(TestCase):
         self.assertTrue(User.objects.filter(name="NewUser").exists())
     
     def test_register_existing_user(self):
-        data = {"userName": "Ashitemaru", "password": "123456"}
+        data = {"userName": "Ashitemaru", "password": "123456", "email":"ash@ash.com"}
         res = self.client.post("/register", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.json()["code"], 1)
