@@ -1,6 +1,7 @@
 from utils import utils_time
 from django.db import models
 from utils.utils_request import return_field
+from django.db.models import Q
 
 from utils.utils_require import MAX_CHAR_LENGTH
 
@@ -34,10 +35,40 @@ class User(models.Model):
             "avatar": self.avatar,
         }
     def friendlist(self):
-        return [friend.serialize() for friend in self.friends.all()]
+        friendships = Friend.objects.filter(Q(user1=self) | Q(user2=self))
+        return [f.user2.serialize() if f.user1 == self else f.user1.serialize() for f in friendships]
     
     def __str__(self) -> str:
         return self.name
+    
+class Friend(models.Model):
+    user1 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friendships_initiated')
+    user2 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friendships_received')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user1', 'user2')
+
+    def __str__(self):
+        return f"{self.user1.name} - {self.user2.name}"
+
+    @classmethod
+    def make_friend(cls, user_a, user_b):
+        # 防止自我添加
+        if user_a == user_b:
+            raise ValueError("You cannot be friends with yourself.")
+        
+        # 排序确保唯一性（user1.id < user2.id）
+        user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+        
+        # 创建或返回已存在的好友关系
+        friend, created = cls.objects.get_or_create(user1=user1, user2=user2)
+        return friend, created
+
+    @classmethod
+    def are_friends(cls, user_a, user_b):
+        user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+        return cls.objects.filter(user1=user1, user2=user2).exists()
     
 class Friend_request(models.Model):
     id = models.BigAutoField(primary_key=True)

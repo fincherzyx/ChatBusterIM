@@ -1,6 +1,6 @@
 import random
 from django.test import TestCase, Client
-from user.models import User, Friend_request
+from user.models import User, Friend_request, Friend
 import datetime
 import hashlib
 import hmac
@@ -22,7 +22,7 @@ class UserTests(TestCase):
         user1 = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", avatar="default.png", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", avatar="default.png", email="ash3@ash.com")
-        user1.friends.add(user2)
+        friend ,created = Friend.make_friend(user1,user2)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
         # * header
