@@ -9,4 +9,5 @@ urlpatterns = [
     path("info", views.info),
     path("verify", views.verify),
     path("account", views.account),
+    path("friend/list",views.friendlist),
 ]

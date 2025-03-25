@@ -169,4 +169,23 @@ def account(req: HttpRequest):
         return request_success({"token": generate_jwt_token(user.name)})
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
+    
+def friendlist(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    
+    token = req.headers.get("Authorization")
+    if not token:
+        return request_failed(3, "Token not found", status_code=401)
+
+    # Check the token
+    user_data = check_jwt_token(token[7:])
+    if user_data is None:
+        return request_failed(4, "Token invalid", status_code=401)
+    try:
+        user = User.objects.get(name=user_data["username"])
+        return request_success({"friendlist":user.friendlist()})
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
+    
 

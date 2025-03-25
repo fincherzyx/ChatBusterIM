@@ -7,16 +7,43 @@ import hmac
 import time
 import json
 import base64
+from asgiref.sync import sync_to_async
 
 from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode
+from channels.testing import WebsocketCommunicator
+from IM_project.asgi import application
+import pytest
+
+# @pytest.mark.asyncio
+# @pytest.mark.django_db
+# async def test_send_friend_request():
+#     # Create the necessary user
+#     user = await sync_to_async(User.objects.create)(name="testuser", password="password123",email="e@mail.com")
+#     communicator = WebsocketCommunicator(application, "/ws/friend/")
+#     connected, _ = await communicator.connect()
+#     assert connected
+
+#     await communicator.send_json_to({
+#         "action": "send_friend_request",
+#         "receiver_id": 2
+#     })
+
+#     response = await communicator.receive_json_from()
+#     assert response['action'] == 'send_friend_request'
+#     assert response['result'] in ['success', 'already_sent']
+
+#     await communicator.disconnect()
+
 
 
 # Create your tests here.
-class BoardTests(TestCase):
+class UserTests(TestCase):
     # Initializer
     def setUp(self):
-        holder = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
-
+        user1 = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
+        user2 = User.objects.create(name="Ashitemaru2", password="123456", avatar="default.png", email="ash2@ash.com")
+        user3 = User.objects.create(name="Ashitemaru3", password="123456", avatar="default.png", email="ash3@ash.com")
+        user1.friends.add(user2)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
         # * header
@@ -134,3 +161,16 @@ class BoardTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
     
+    def test_friendlist_existing_user(self):
+        headers = self.generate_header("Ashitemaru2")
+        res = self.client.post("/friend/list", content_type="application/json", **headers)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        friend_list = res.json()["friendlist"]
+        self.assertEqual(friend_list[0]["username"], "Ashitemaru")
+    
+    def test_friendlist_non_existing_user(self):
+        headers = self.generate_header("NonExistingUser")
+        res = self.client.post("/friend/list", content_type="application/json", **headers)
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 5)

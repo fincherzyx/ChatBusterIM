@@ -4,8 +4,8 @@ python3 manage.py migrate
 
 # TODO Start: [Student] Run with uWSGI instead
 #python3 manage.py runserver 80
-uwsgi --module=IM-project.wsgi:application \
-      --env DJANGO_SETTINGS_MODULE=IM-project.settings \
+uwsgi --module=IM_project.wsgi:application \
+      --env DJANGO_SETTINGS_MODULE=IM_project.settings \
       --master \
       --http=0.0.0.0:80 \
       --processes=5 \
