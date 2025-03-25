@@ -16,6 +16,7 @@ uwsgi
 djangorestframework
 channels
 channels_redis
+djangochannelsrestframework
 daphne
 # add dependence for websocket
 

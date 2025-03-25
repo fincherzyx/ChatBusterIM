@@ -13,31 +13,13 @@ from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode
 from channels.testing import WebsocketCommunicator
 from IM_project.asgi import application
 import pytest
-
-# @pytest.mark.asyncio
-# @pytest.mark.django_db
-# async def test_send_friend_request():
-#     # Create the necessary user
-#     user = await sync_to_async(User.objects.create)(name="testuser", password="password123",email="e@mail.com")
-#     communicator = WebsocketCommunicator(application, "/ws/friend/")
-#     connected, _ = await communicator.connect()
-#     assert connected
-
-#     await communicator.send_json_to({
-#         "action": "send_friend_request",
-#         "receiver_id": 2
-#     })
-
-#     response = await communicator.receive_json_from()
-#     assert response['action'] == 'send_friend_request'
-#     assert response['result'] in ['success', 'already_sent']
-
-#     await communicator.disconnect()
+class UserTests(TestCase):
+    
 
 
 
 # Create your tests here.
-class UserTests(TestCase):
+
     # Initializer
     def setUp(self):
         user1 = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
@@ -74,7 +56,37 @@ class UserTests(TestCase):
                 "data": {"username": username},
             }
         return {"HTTP_AUTHORIZATION": "Bearer " + self.generate_jwt_token(username, payload, salt)}
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
 
+        # 创建 JWT Token
+        token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user2.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'send_friend_request'
+        assert response['result'] in ['success', 'already_sent']
+
+        # 断开连接
+        await communicator.disconnect()
     # ! Test section
     # * Tests for login view
     def test_login_existing_user_correct_password(self):
