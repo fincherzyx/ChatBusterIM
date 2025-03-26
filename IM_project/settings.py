@@ -89,19 +89,17 @@ ASGI_APPLICATION = 'IM_project.wsgi.application'
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
-        "NAME": "im_backend",
-        "USER": "root",
-        "PASSWORD": "lhz060419",
-        "HOST": "localhost",
-        "PORT": "3306",
-    },  # Change to MySQL or other databases for your FINAL project
+        "NAME": "im_db",
+        "OPTIONS": {
+            "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
+        }
+    },  
     'test': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test_im_backend',
-        'USER': 'root',
-        'PASSWORD': 'lhz060419',
-        'HOST': '127.0.0.1',
-        'PORT': '3306',
+        'NAME': 'test_im_db',
+        'OPTIONS': {
+            "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
+        }
     }
 }
 

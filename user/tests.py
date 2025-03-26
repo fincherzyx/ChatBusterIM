@@ -1,5 +1,5 @@
 import random
-from django.test import TestCase, Client
+from django.test import TestCase, Client, TransactionTestCase
 from user.models import User, Friend_request, Friend
 import datetime
 import hashlib
@@ -15,7 +15,7 @@ from django.contrib.auth.models import AnonymousUser
 from IM_project.asgi import application
 import pytest
 
-class UserTests(TestCase):
+class UserTests(TransactionTestCase):
 # Create your tests here.
     # Initializer 
     def setUp(self):
