@@ -56,8 +56,8 @@ class FriendConsumer(AsyncWebsocketConsumer):
     def fetch_requests(self):
         requests_receive = Friend_request.objects.filter(receiver=self.user)
         requests_send = Friend_request.objects.filter(sender= self.user)
-        return {"receive":[fr.sender.id for fr in requests_receive],
-                "send":[fr.receiver.id for fr in requests_send]}
+        return {"receive":[fr.sender.serialize() for fr in requests_receive],
+                "send":[fr.receiver.serialize() for fr in requests_send]}
     async def get_friend_requests(self):
         requests = await self.fetch_requests()
         await send_ws_success(self,'get_friend_requests',requests)
@@ -66,18 +66,21 @@ class FriendConsumer(AsyncWebsocketConsumer):
     def accept_request(self, sender_id):
         try:
             sender= User.get_nonanonymous(id=sender_id)
-            request = Friend_request.objects.get(sender=sender,receiver=self.user)
-            if request.status== 'ongoing':
-                request.status =  'accepted'
-                request.save()
-                Friend.make_friend(sender, self.user)
-                return SUCCESS
-            else:
-                return [4006,"Wrong status of Friend_request"]
+            return Friend_request.accept(sender=sender,receiver=self.user)
+            # request = Friend_request.objects.get(sender=sender,receiver=self.user)
+            # if request.status== 'ongoing':
+            #     request.status =  'accepted'
+            #     request.save()
+            #     Friend.make_friend(sender, self.user)
+            #     return SUCCESS
+            # else:
+            #     return [4006,"Wrong status of Friend_request"]
         except User.DoesNotExist:
             return [4007,"User not found"]
         except Friend_request.DoesNotExist:
             return [4004,"Friend_request not found"]
+        except FriendRequestError as e:
+            return [4006, str(e)]
     async def accept_friend_requests(self,data):
         sender_id = data['sender_id']
         if not sender_id:

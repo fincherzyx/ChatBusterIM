@@ -335,8 +335,8 @@ class UserTests(TestCase):
         response = await communicator.receive_json_from()
 
         assert response['action'] == 'get_friend_requests'
-        assert response['data']["receive"][0]== sender.id
-        assert response['data']['send'][0] == doublereceiver.id
+        assert response['data']["receive"][0]["id"]== sender.id
+        assert response['data']['send'][0]["id"] == doublereceiver.id
         
 
         await communicator.disconnect()

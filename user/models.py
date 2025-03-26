@@ -2,7 +2,7 @@ from utils import utils_time
 from django.db import models
 from utils.utils_request import return_field
 from django.db.models import Q
-from utils.utils_constant import ANONYMOUS_USERNAME
+from utils.utils_constant import ANONYMOUS_USERNAME,SUCCESS
 from utils.utils_require import MAX_CHAR_LENGTH
 from utils.utils_response import FriendRequestError
 
@@ -152,6 +152,21 @@ class Friend_request(models.Model):
                 request.status = "ongoing"
                 request.save()
             return request
+        except cls.DoesNotExist:
+            raise
+    @classmethod
+    def accept(cls,**kwargs):
+        try:
+            request = Friend_request.objects.get(**kwargs)
+            sender = request.sender
+            receiver= request.receiver
+            if request.status== 'ongoing':
+                request.status =  'accepted'
+                request.save()
+                Friend.make_friend(sender, receiver)
+                return SUCCESS
+            else:
+                raise FriendRequestError("Wrong status of request")
         except cls.DoesNotExist:
             raise
 
