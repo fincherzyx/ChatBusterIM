@@ -2,7 +2,7 @@ from utils import utils_time
 from django.db import models
 from utils.utils_request import return_field
 from django.db.models import Q
-
+from utils.utils_constant import ANONYMOUS_USERNAME
 from utils.utils_require import MAX_CHAR_LENGTH
 
 # Create your models here.
@@ -14,7 +14,6 @@ class User(models.Model):
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
     created_time = models.FloatField(default=utils_time.get_timestamp)
     email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
-    friends = models.ManyToManyField("self", blank=True, symmetrical=True)
     avatar = models.CharField(max_length=MAX_CHAR_LENGTH, default="default.png")
     # id, BigAutoField, primary_key=True
     # name, CharField, max_length=MAX_CHAR_LENGTH, unique=True
@@ -41,9 +40,27 @@ class User(models.Model):
     def __str__(self) -> str:
         return self.name
     
+    @staticmethod
+    def get_anonymous_user():
+        try:
+            return User.objects.get(name=ANONYMOUS_USERNAME)
+        except User.DoesNotExist:
+            # 如果不存在，则创建一个匿名用户
+            return User.objects.create(name= ANONYMOUS_USERNAME, password="", created_time=utils_time.get_timestamp())
+
+    @classmethod
+    def get_nonanonymous(cls, **kwargs):
+        try:
+            user = cls.objects.get(**kwargs)
+            if user.name == ANONYMOUS_USERNAME:
+                raise cls.DoesNotExist("Anonymous user is not a valid target")
+            return user
+        except cls.DoesNotExist:
+            raise
+    
 class Friend(models.Model):
-    user1 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friendships_initiated')
-    user2 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friendships_received')
+    user1 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user1')
+    user2 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user2')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -63,18 +80,36 @@ class Friend(models.Model):
         
         # 创建或返回已存在的好友关系
         friend, created = cls.objects.get_or_create(user1=user1, user2=user2)
+        if created:
+            FriendProfile.objects.get_or_create(owner= user1, friend = friend)
+            FriendProfile.objects.get_or_create(owner= user2, friend = friend)
         return friend, created
 
     @classmethod
     def are_friends(cls, user_a, user_b):
         user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
         return cls.objects.filter(user1=user1, user2=user2).exists()
+
+class FriendProfile(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='me')
+    friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='friend')
+    remark = models.CharField(max_length=100, blank=True, null=True)  # 备注
+    is_starred = models.BooleanField(default=False)  # 置顶
+    # 甚至可以加标签、分组、聊天背景色等等
+    class Meta:
+        unique_together =('owner','friend')
     
 class Friend_request(models.Model):
+    STATUS_CHOICES = [
+    ('ongoing', 'Ongoing'),
+    ('accepted', 'Accepted'),
+    ('rejected', 'Rejected'),
+]
     id = models.BigAutoField(primary_key=True)
     sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sender")
     receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="receiver")
     created_time = models.FloatField(default=utils_time.get_timestamp)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default= "ongoing")
     # id, BigAutoField, primary_key=True
     # sender, ForeignKey to User, on_delete=CASCADE, related_name="sender"
     # receiver, ForeignKey to User, on_delete=CASCADE, related_name="receiver"
@@ -94,7 +129,6 @@ class Friend_request(models.Model):
             models.Index(fields=['receiver']),     # 单独给 receiver 加索引
             models.Index(fields=['sender', 'receiver']),  # 联合索引，优化唯一性查找
         ]
-        unique_together = ('sender', 'receiver')   # 同一对好友申请只能存在一条
 
     def __str__(self) -> str:
         return f"{self.sender} -> {self.receiver}"

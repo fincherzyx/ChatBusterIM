@@ -1,8 +1,9 @@
 import json
 from channels.generic.websocket import AsyncWebsocketConsumer
-from user.models import User, Friend_request
+from user.models import User, Friend_request, Friend
 from asgiref.sync import sync_to_async
-from utils.utils_ws_response import send_ws_error
+from utils.utils_ws_response import send_ws_error,send_ws_success
+from utils.utils_constant import SUCCESS,ANONYMOUS_USERNAME
 
 class FriendConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -10,6 +11,9 @@ class FriendConsumer(AsyncWebsocketConsumer):
         await self.accept()
     
     async def receive(self, text_data):
+        if self.user.name == ANONYMOUS_USERNAME:
+            await send_ws_error(self, 4001, 'Auth Failed')
+            return
         data = json.loads(text_data)
         action = data.get('action')
 
@@ -17,32 +21,34 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await self.send_friend_request(data)
         elif action == 'get_friend_requests':
             await self.get_friend_requests()
+        elif action== 'accept_friend_request':
+            await self.accept_friend_requests(data)
         else:
             await send_ws_error(self, 4004, "Action not found")
-
     @sync_to_async
     def create_request(self, receiver_id):
         try:
-            receiver = User.objects.get(id=receiver_id)
-            fr, created = Friend_request.objects.get_or_create(sender=self.user, receiver=receiver)
-            return created
+            receiver = User.get_nonanonymous(id=receiver_id)
+            Friend_request.objects.get_or_create(sender=self.user, receiver=receiver)
+            return SUCCESS
         except User.DoesNotExist:
-            return False
+            return [4007,"User not found"]
 
     async def send_friend_request(self, data):
         receiver_id = data['receiver_id']
         if not receiver_id:
             await send_ws_error(self,4004, "receiver_id not found")
-            return
+            return 
         try:
-            created = await self.create_request(receiver_id)
+            created =await self.create_request(receiver_id)
+            if created == SUCCESS:
+                await send_ws_success(self,'send_friend_request')
+            else:
+                await send_ws_error(self, created[0],created[1])
         except ValueError as e:
             await send_ws_error(self, 4005, str(e))
             return
-        await self.send(text_data=json.dumps({
-            'action': 'send_friend_request',
-            'status': 'success' if created else 'already_sent'
-        }))
+        
     
     @sync_to_async
     def fetch_requests(self):
@@ -50,7 +56,31 @@ class FriendConsumer(AsyncWebsocketConsumer):
         return [fr.serialize() for fr in requests]
     async def get_friend_requests(self):
         requests = await self.fetch_requests()
-        await self.send(text_data=json.dumps({
-            'action': 'get_friend_requests',    
-            'data': requests   #只设置 action status data字段， 如果action="error"则设置error字段
-        }))
+        await send_ws_success(self,'get_friend_requests',requests)
+
+    @sync_to_async
+    def accept_request(self, sender_id):
+        try:
+            sender= User.get_nonanonymous(id=sender_id)
+            request = Friend_request.objects.get(sender=sender,receiver=self.user)
+            if request.status== 'ongoing':
+                request.status =  'accepted'
+                request.save()
+                Friend.make_friend(sender, self.user)
+                return SUCCESS
+            else:
+                return [4006,"Wrong status of Friend_request"]
+        except User.DoesNotExist:
+            return [4007,"User not found"]
+        except Friend_request.DoesNotExist:
+            return [4004,"Friend_request not found"]
+    async def accept_friend_requests(self,data):
+        sender_id = data['sender_id']
+        if not sender_id:
+            await send_ws_error(self,4004, "sender_id not found")
+            return
+        accepted = await self.accept_request(sender_id)
+        if accepted == SUCCESS:
+            await send_ws_success(self, 'accept_friend_request')
+        else:
+            await send_ws_error(self, accepted[0],accepted[1])
