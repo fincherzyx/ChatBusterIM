@@ -2,7 +2,7 @@ import json
 from channels.generic.websocket import AsyncWebsocketConsumer
 from user.models import User, Friend_request, Friend
 from asgiref.sync import sync_to_async
-from utils.utils_ws_response import send_ws_error,send_ws_success
+from utils.utils_response import *
 from utils.utils_constant import SUCCESS,ANONYMOUS_USERNAME
 
 class FriendConsumer(AsyncWebsocketConsumer):
@@ -29,10 +29,12 @@ class FriendConsumer(AsyncWebsocketConsumer):
     def create_request(self, receiver_id):
         try:
             receiver = User.get_nonanonymous(id=receiver_id)
-            Friend_request.objects.get_or_create(sender=self.user, receiver=receiver)
+            request = Friend_request.auto_create(sender=self.user, receiver=receiver)
             return SUCCESS
         except User.DoesNotExist:
             return [4007,"User not found"]
+        except FriendRequestError as e:
+            return [4008, str(e)]
 
     async def send_friend_request(self, data):
         receiver_id = data['receiver_id']
@@ -52,8 +54,10 @@ class FriendConsumer(AsyncWebsocketConsumer):
     
     @sync_to_async
     def fetch_requests(self):
-        requests = Friend_request.objects.filter(receiver=self.user)
-        return [fr.serialize() for fr in requests]
+        requests_receive = Friend_request.objects.filter(receiver=self.user)
+        requests_send = Friend_request.objects.filter(sender= self.user)
+        return {"receive":[fr.sender.id for fr in requests_receive],
+                "send":[fr.receiver.id for fr in requests_send]}
     async def get_friend_requests(self):
         requests = await self.fetch_requests()
         await send_ws_success(self,'get_friend_requests',requests)

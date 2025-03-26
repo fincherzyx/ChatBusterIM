@@ -4,6 +4,7 @@ from utils.utils_request import return_field
 from django.db.models import Q
 from utils.utils_constant import ANONYMOUS_USERNAME
 from utils.utils_require import MAX_CHAR_LENGTH
+from utils.utils_response import FriendRequestError
 
 # Create your models here.
 
@@ -129,6 +130,30 @@ class Friend_request(models.Model):
             models.Index(fields=['receiver']),     # 单独给 receiver 加索引
             models.Index(fields=['sender', 'receiver']),  # 联合索引，优化唯一性查找
         ]
+        unique_together =('sender','receiver')
+
+    @classmethod
+    def auto_create(cls, **kwargs):
+        try:
+            request, _ = cls.objects.get_or_create(**kwargs)
+            sender= request.sender
+            receiver= request.receiver
+            if sender.id == receiver.id:
+                raise FriendRequestError("Can't add yourself")
+            if Friend.are_friends(sender, receiver):
+                raise FriendRequestError("Request already fulfilled")
+            try:
+                request2 = cls.objects.get(sender=receiver,receiver= sender)
+                if request2.status == 'ongoing':
+                    raise FriendRequestError("Just Approve")
+            except cls.DoesNotExist:
+                fill_finally = 0
+            if request.status == "rejected":
+                request.status = "ongoing"
+                request.save()
+            return request
+        except cls.DoesNotExist:
+            raise
 
     def __str__(self) -> str:
         return f"{self.sender} -> {self.receiver}"

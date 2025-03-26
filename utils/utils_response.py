@@ -18,3 +18,6 @@ async def send_ws_success(consumer, action, data=None):
         'status': 'success',
         'data': data,
     }))
+
+class FriendRequestError(Exception):
+    pass
