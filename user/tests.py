@@ -1,6 +1,6 @@
 import random
-from django.test import TestCase, Client, TransactionTestCase
-from user.models import User
+from django.test import TestCase, Client
+from user.models import User, Friend_request, Friend
 import datetime
 import hashlib
 import hmac
@@ -8,24 +8,21 @@ import time
 import json
 import base64
 from asgiref.sync import sync_to_async
-
+from utils.utils_constant import ANONYMOUS_USERNAME
 from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode
 from channels.testing import WebsocketCommunicator
+from django.contrib.auth.models import AnonymousUser
 from IM_project.asgi import application
 import pytest
+
 class UserTests(TestCase):
-    
-
-
-
 # Create your tests here.
-
-    # Initializer
+    # Initializer 
     def setUp(self):
         user1 = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", avatar="default.png", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", avatar="default.png", email="ash3@ash.com")
-        user1.friends.add(user2)
+        friend ,created = Friend.make_friend(user1,user2)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
         # * header
@@ -58,6 +55,224 @@ class UserTests(TestCase):
         return {"HTTP_AUTHORIZATION": "Bearer " + self.generate_jwt_token(username, payload, salt)}
     @pytest.mark.asyncio
     @pytest.mark.django_db
+    async def test_send_friend_request_illegal_auth(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
+
+        # 创建 JWT Token
+        token = self. generate_header("idiot")['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user2.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'error'
+        assert response['error']['code']==4001
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_user_not_exists(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.get_anonymous_user)()
+
+        # 创建 JWT Token
+        token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user2.id # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'error'
+        assert response['error']['code']==4007
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_no_action_found(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
+
+        # 创建 JWT Token
+        token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "no_friend_request",
+            "receiver_id": user2.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'error'
+        assert response['error']['code']==4004
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_to_friend(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
+        await sync_to_async(Friend_request.objects.create)(sender=user1, receiver=user2,status= 'accepted')
+        await sync_to_async(Friend.make_friend)(user1,user2)
+        # 创建 JWT Token
+        token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user2.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'error'
+        assert response['error']['code'] ==4008
+        assert response['error']['message']=="Request already fulfilled"
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_but_just_need_to_approve(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
+        await sync_to_async(Friend_request.objects.create)(sender=user1, receiver=user2,status= 'ongoing')
+        # 创建 JWT Token
+        token = self. generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user1.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'error'
+        assert response['error']['code'] ==4008
+        assert response['error']['message']=="Just Approve"
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_to_oneself(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        # 创建 JWT Token
+        token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user1.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'error'
+        assert response['error']['code'] ==4008
+        assert response['error']['message']=="Can't add yourself"
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_resent_after_rejection(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
+        await sync_to_async(Friend_request.objects.create)(sender=user1, receiver=user2,status= 'rejected')
+        # 创建 JWT Token
+        token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, "/ws/friend/")
+
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送好友请求
+        await communicator.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user2.id  # 发送到 user2
+        })
+
+        # 接收响应
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'send_friend_request'
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
     async def test_send_friend_request(self):
         user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
         user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
@@ -83,11 +298,135 @@ class UserTests(TestCase):
         # 接收响应
         response = await communicator.receive_json_from()
         assert response['action'] == 'send_friend_request'
-        assert response['result'] in ['success', 'already_sent']
+        assert response['status'] =='success'
 
         # 断开连接
         await communicator.disconnect()
-    # ! Test section
+
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_get_friend_requests(self):
+        # 创建 sender 和 receiver 用户
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        doublereceiver= await sync_to_async(User.objects.create)(name='doublereceiver', password='password')
+
+        # 创建一个好友请求
+        await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver)
+        await sync_to_async(Friend_request.objects.create)(sender=receiver, receiver= doublereceiver)
+
+        # 为 receiver 生成 JWT token
+        token = self. generate_header(receiver.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 发送获取好友请求的 action
+        await communicator.send_json_to({
+            'action': 'get_friend_requests'
+        })
+
+        # 接收返回的数据
+        response = await communicator.receive_json_from()
+
+        assert response['action'] == 'get_friend_requests'
+        assert response['data']["receive"][0]["id"]== sender.id
+        assert response['data']['send'][0]["id"] == doublereceiver.id
+        
+
+        await communicator.disconnect()
+    @pytest.mark.django_db
+    @pytest.mark.asyncio
+    async def test_accept_friend_request_success(self):
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        friend_request = await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver)
+
+        token = self. generate_header(receiver.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        await communicator.send_json_to({
+            'action': 'accept_friend_request',
+            'sender_id': sender.id
+        })
+        response = await communicator.receive_json_from()
+        assert response['status']== 'success'
+        # 验证状态已修改
+        updated_req = await sync_to_async(Friend_request.objects.get)(id=friend_request.id)
+        assert updated_req.status == 'accepted'
+
+        # 验证好友关系已建立
+        assert await sync_to_async(Friend.are_friends)(sender, receiver)
+
+        await communicator.disconnect()
+
+    @pytest.mark.django_db
+    @pytest.mark.asyncio
+    async def test_accept_friend_request_already_accepted(self):#!ISSUE: Friend_request may not be unique!
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        friend_request = await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver,status='accepted')
+
+        token = self. generate_header(receiver.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        await communicator.send_json_to({
+            'action': 'accept_friend_request',
+            'sender_id': sender.id
+        })
+        response = await communicator.receive_json_from()
+        assert response['status']== 'error'
+        # 验证状态已修改
+        assert response['error']['code']== 4006
+
+        await communicator.disconnect()
+    @pytest.mark.django_db
+    @pytest.mark.asyncio
+    async def test_accept_friend_request_not_exist(self):
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        friend_request = await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver)
+
+        token = self. generate_header(sender.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        await communicator.send_json_to({
+            'action': 'accept_friend_request',
+            'sender_id': sender.id
+        })
+        response = await communicator.receive_json_from()
+        assert response['status']== 'error'
+        # 验证状态已修改
+        assert response['error']['code']== 4004
+
+        await communicator.disconnect()
+    # ! HTTP Test section
     # * Tests for login view
     def test_login_existing_user_correct_password(self):
         data = {"userName": "Ashitemaru", "password": "123456"}

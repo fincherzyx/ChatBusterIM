@@ -1,16 +1,19 @@
 import json
 from channels.generic.websocket import AsyncWebsocketConsumer
-from user.models import User, Friend_request
+from user.models import User, Friend_request, Friend
 from asgiref.sync import sync_to_async
+from utils.utils_response import *
+from utils.utils_constant import SUCCESS,ANONYMOUS_USERNAME
 
 class FriendConsumer(AsyncWebsocketConsumer):
     async def connect(self):
-        self.user = self.scope['user']  # 如果配了 auth middleware
-        if self.user is None:
-            await self.close()
+        self.user = self.scope.get('user')  # 如果配了 auth middleware
         await self.accept()
-
+    
     async def receive(self, text_data):
+        if self.user.name == ANONYMOUS_USERNAME:
+            await send_ws_error(self, 4001, 'Auth Failed')
+            return
         data = json.loads(text_data)
         action = data.get('action')
 
@@ -18,31 +21,73 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await self.send_friend_request(data)
         elif action == 'get_friend_requests':
             await self.get_friend_requests()
-
+        elif action== 'accept_friend_request':
+            await self.accept_friend_requests(data)
+        else:
+            await send_ws_error(self, 4004, "Action not found")
     @sync_to_async
     def create_request(self, receiver_id):
-        receiver = User.objects.get(id=receiver_id)
-        fr, created = Friend_request.objects.get_or_create(
-            sender=self.user, receiver=receiver)
-        return created
+        try:
+            receiver = User.get_nonanonymous(id=receiver_id)
+            request = Friend_request.auto_create(sender=self.user, receiver=receiver)
+            return SUCCESS
+        except User.DoesNotExist:
+            return [4007,"User not found"]
+        except FriendRequestError as e:
+            return [4008, str(e)]
 
     async def send_friend_request(self, data):
         receiver_id = data['receiver_id']
-        print(receiver_id)
-        created = await self.create_request(receiver_id)
-        await self.send(text_data=json.dumps({
-            'action': 'send_friend_request',
-            'result': 'success' if created else 'already_sent'
-        }))
-
+        if not receiver_id:
+            await send_ws_error(self,4004, "receiver_id not found")
+            return 
+        try:
+            created =await self.create_request(receiver_id)
+            if created == SUCCESS:
+                await send_ws_success(self,'send_friend_request')
+            else:
+                await send_ws_error(self, created[0],created[1])
+        except ValueError as e:
+            await send_ws_error(self, 4005, str(e))
+            return
+        
+    
     @sync_to_async
     def fetch_requests(self):
-        requests = Friend_request.objects.filter(receiver=self.user)
-        return [fr.serialize() for fr in requests]
-
+        requests_receive = Friend_request.objects.filter(receiver=self.user)
+        requests_send = Friend_request.objects.filter(sender= self.user)
+        return {"receive":[fr.sender.serialize() for fr in requests_receive],
+                "send":[fr.receiver.serialize() for fr in requests_send]}
     async def get_friend_requests(self):
         requests = await self.fetch_requests()
-        await self.send(text_data=json.dumps({
-            'action': 'get_friend_requests',
-            'requests': requests
-        }))
+        await send_ws_success(self,'get_friend_requests',requests)
+
+    @sync_to_async
+    def accept_request(self, sender_id):
+        try:
+            sender= User.get_nonanonymous(id=sender_id)
+            return Friend_request.accept(sender=sender,receiver=self.user)
+            # request = Friend_request.objects.get(sender=sender,receiver=self.user)
+            # if request.status== 'ongoing':
+            #     request.status =  'accepted'
+            #     request.save()
+            #     Friend.make_friend(sender, self.user)
+            #     return SUCCESS
+            # else:
+            #     return [4006,"Wrong status of Friend_request"]
+        except User.DoesNotExist:
+            return [4007,"User not found"]
+        except Friend_request.DoesNotExist:
+            return [4004,"Friend_request not found"]
+        except FriendRequestError as e:
+            return [4006, str(e)]
+    async def accept_friend_requests(self,data):
+        sender_id = data['sender_id']
+        if not sender_id:
+            await send_ws_error(self,4004, "sender_id not found")
+            return
+        accepted = await self.accept_request(sender_id)
+        if accepted == SUCCESS:
+            await send_ws_success(self, 'accept_friend_request')
+        else:
+            await send_ws_error(self, accepted[0],accepted[1])

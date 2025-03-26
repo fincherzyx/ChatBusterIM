@@ -16,11 +16,17 @@ class Chat(models.Model):
     )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     chat_type = models.CharField(max_length=10, choices=CHAT_TYPE, default='private')
-    participants = models.ManyToManyField(User, related_name='chats')
     created_time = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.chat_type} - {self.id}"
+
+class ChatParticipant(models.Model):
+    chat = models.ForeignKey(Chat, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    joined_at = models.DateTimeField(auto_now_add=True)
+    is_admin = models.BooleanField(default=False)   # 未来加群管理
+    nickname = models.CharField(max_length=50, blank=True)  # 群内备注
     
 class Message(models.Model):
     MESSAGE_TYPE = (
