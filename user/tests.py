@@ -305,7 +305,7 @@ class UserTests(TestCase):
 
     @pytest.mark.asyncio
     @pytest.mark.django_db
-    async def test_get_friend_requests(self):
+    async def test_get_friend_request(self):
         # 创建 sender 和 receiver 用户
         sender = await sync_to_async(User.objects.create)(name='sender', password='password')
         receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
@@ -328,13 +328,13 @@ class UserTests(TestCase):
 
         # 发送获取好友请求的 action
         await communicator.send_json_to({
-            'action': 'get_friend_requests'
+            'action': 'get_friend_request'
         })
 
         # 接收返回的数据
         response = await communicator.receive_json_from()
 
-        assert response['action'] == 'get_friend_requests'
+        assert response['action'] == 'get_friend_request'
         assert response['data']["receive"][0]["id"]== sender.id
         assert response['data']['send'][0]["id"] == doublereceiver.id
         
@@ -426,6 +426,87 @@ class UserTests(TestCase):
         assert response['error']['code']== 4004
 
         await communicator.disconnect()
+    @pytest.mark.django_db
+    @pytest.mark.asyncio
+    async def test_reject_friend_request_success(self):
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        friend_request = await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver)
+
+        token = self. generate_header(receiver.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        await communicator.send_json_to({
+            'action': 'reject_friend_request',
+            'sender_id': sender.id
+        })
+        response = await communicator.receive_json_from()
+        assert response['status']== 'success'
+        # 验证状态已修改
+        updated_req = await sync_to_async(Friend_request.objects.get)(id=friend_request.id)
+        assert updated_req.status == 'rejected'
+        await communicator.disconnect()
+    @pytest.mark.django_db
+    @pytest.mark.asyncio
+    async def test_reject_friend_request_already_accepted(self):#!ISSUE: Friend_request may not be unique!
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        friend_request = await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver,status='accepted')
+
+        token = self. generate_header(receiver.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        await communicator.send_json_to({
+            'action': 'reject_friend_request',
+            'sender_id': sender.id
+        })
+        response = await communicator.receive_json_from()
+        assert response['status']== 'error'
+        # 验证状态已修改
+        assert response['error']['code']== 4006
+
+        await communicator.disconnect()
+    @pytest.mark.django_db
+    @pytest.mark.asyncio
+    async def test_reject_friend_request_not_exist(self):
+        sender = await sync_to_async(User.objects.create)(name='sender', password='password')
+        receiver = await sync_to_async(User.objects.create)(name='receiver', password='password')
+        friend_request = await sync_to_async(Friend_request.objects.create)(sender=sender, receiver=receiver)
+
+        token = self. generate_header(sender.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 建立 WebSocket 连接，附带 token
+        communicator = WebsocketCommunicator(application, '/ws/friend/')
+        communicator.scope['headers'] = [
+            (b'authorization', f'Bearer {token}'.encode())
+        ]
+
+        connected, _ = await communicator.connect()
+        assert connected
+
+        await communicator.send_json_to({
+            'action': 'reject_friend_request',
+            'sender_id': sender.id
+        })
+        response = await communicator.receive_json_from()
+        assert response['status']== 'error'
+        # 验证状态已修改
+        assert response['error']['code']== 4004
+
+        await communicator.disconnect()
     # ! HTTP Test section
     # * Tests for login view
     def test_login_existing_user_correct_password(self):
@@ -472,17 +553,26 @@ class UserTests(TestCase):
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.json()["code"], 1)
 
-    def test_existing_user_info(self):
+    def test_info_success(self):
         headers = self.generate_header("Ashitemaru")
-        res = self.client.post("/info", **headers)
+        data = {"userName": "Ashitemaru"}
+        res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
 
     def test_non_existing_user_info(self):
-        headers = self.generate_header("NonExistingUser")
-        res = self.client.post("/info", **headers)
+        headers = self.generate_header("Ashitemaru")
+        data = {"userName": ANONYMOUS_USERNAME}
+        res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"],5)
+        self.assertEqual(res.json()["code"], 5)
+
+    def test_info_authfailed(self):
+        headers = self.generate_header("nonexistinguser")
+        data = {"userName": "Ashitemaru"}
+        res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 7)
 
     def test_verify_non_existing_user(self):
         headers = self.generate_header("NonExistingUser")
