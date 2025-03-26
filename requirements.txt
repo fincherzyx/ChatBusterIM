@@ -22,3 +22,5 @@ daphne
 
 dotenv
 # add dependence for environment variables
+
+mysqlclient

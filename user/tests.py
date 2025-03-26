@@ -1,5 +1,5 @@
 import random
-from django.test import TestCase, Client
+from django.test import TestCase, Client, TransactionTestCase
 from user.models import User
 import datetime
 import hashlib
@@ -108,12 +108,12 @@ class UserTests(TestCase):
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2)
     
-    def test_login_ilegal_method(self):
+    def test_login_illegal_method(self):
         res = self.client.get("/login")
         self.assertEqual(res.status_code, 405)
         self.assertEqual(res.json()["code"], -3)
 
-    def test_login_ilegal_username(self):
+    def test_login_illegal_username(self):
         data = {"user": 123, "password": "123456"}
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 400)
