@@ -90,17 +90,25 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
         "NAME": "im_db",
-        "OPTIONS": {
-            "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
-        }
-    },  
-    'test': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test_im_db',
-        'OPTIONS': {
-            "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
-        }
-    }
+        # "OPTIONS": {
+        #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
+        # }
+        "USER": "root",
+        "PASSWORD": "Thocah1bigaijeiv8ohchu4iy1Epoh6A",
+        "HOST": "IM-db.BugBusters42.secoder.local",
+        "PORT": "3306",
+    },
+    "test": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": "test_im_db",
+        # "OPTIONS": {
+        #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
+        # },
+        "USER": "root",
+        "PASSWORD": "Thocah1bigaijeiv8ohchu4iy1Epoh6A",
+        "HOST": "IM-db.BugBusters42.secoder.local",
+        "PORT": "3306",
+    },
 }
 
 
