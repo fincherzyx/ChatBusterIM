@@ -35,7 +35,8 @@ unit-test:
     - python3 manage.py makemigrations user
     - python3 manage.py migrate
     - python3 manage.py migrate --database=test
-    - ./test.sh
+    - python3 manage.py test --keepdb
+    # - ./test.sh
     # TODO End: [Student] Migrate and run tests
   after_script:
     - SUFFIX=$RANDOM
