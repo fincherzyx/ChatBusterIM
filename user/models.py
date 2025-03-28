@@ -27,13 +27,16 @@ class User(models.Model):
         indexes = [models.Index(fields=["name"])]
 
     def serialize(self):
-        return {
-            "id": self.id,
-            "username": self.name,
-            "createdAt": self.created_time,
-            "email": self.email,
-            "avatar": self.avatar,
-        }
+        if self.name != ANONYMOUS_USERNAME:
+            return {
+                "id": self.id,
+                "username": self.name,
+                "createdAt": self.created_time,
+                "email": self.email,
+                "avatar": self.avatar,
+            }
+        else:
+            raise ValueError("Invalid User")
     def friendlist(self):
         friendships = Friend.objects.filter(Q(user1=self) | Q(user2=self))
         return [f.user2.serialize() if f.user1 == self else f.user1.serialize() for f in friendships]
@@ -72,7 +75,6 @@ class Friend(models.Model):
 
     @classmethod
     def make_friend(cls, user_a, user_b):
-        # 防止自我添加
         if user_a == user_b:
             raise ValueError("You cannot be friends with yourself.")
         
@@ -91,6 +93,27 @@ class Friend(models.Model):
         user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
         return cls.objects.filter(user1=user1, user2=user2).exists()
 
+    @classmethod
+    def delete_friends(cls, user_a, user_b):
+        if not cls.are_friends(user_a, user_b):
+            raise ValueError("Users are not friends")
+        
+        # 排序确保定位到唯一Friend关系
+        user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+        try:
+            friend = cls.objects.get(user1=user1, user2=user2)
+        except cls.DoesNotExist:
+            raise ValueError("Friend relationship does not exist")
+
+        # 删除 FriendProfile 双向
+        FriendProfile.objects.filter(owner=user1, friend=friend).delete()
+        FriendProfile.objects.filter(owner=user2, friend=friend).delete()
+
+        # 删除双方的 FriendRequest（无论谁是 sender 或 receiver）
+        Friend_request.objects.filter(sender=user1, receiver=user2).delete()
+        Friend_request.objects.filter(sender=user2, receiver=user1).delete()
+        return True
+        
 class FriendProfile(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='me')
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='friend')
@@ -169,6 +192,20 @@ class Friend_request(models.Model):
                 raise FriendRequestError("Wrong status of request")
         except cls.DoesNotExist:
             raise
-
+    
+    @classmethod
+    def reject(cls,**kwargs):
+        try:
+            request = Friend_request.objects.get(**kwargs)
+            sender = request.sender
+            receiver= request.receiver
+            if request.status == 'ongoing':
+                request.status = 'rejected'
+                request.save()
+                return SUCCESS
+            else:
+                raise FriendRequestError('Wrong status of request')
+        except cls.DoesNotExist:
+            raise
     def __str__(self) -> str:
         return f"{self.sender} -> {self.receiver}"

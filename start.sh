@@ -11,5 +11,9 @@ uwsgi --module=IM_project.wsgi:application \
       --processes=5 \
       --harakiri=20 \
       --max-requests=5000 \
-      --vacuum
+      --vacuum &
+
+
+# 启动 Daphne 处理 WebSocket 请求
+daphne -b 0.0.0.0 -p 8000 IM_project.asgi:application
 # TODO End: [Student] Run with uWSGI instead
