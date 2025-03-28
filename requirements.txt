@@ -20,5 +20,7 @@ djangochannelsrestframework
 daphne
 # add dependence for websocket
 
-dotenv
+python-dotenv
 # add dependence for environment variables
+
+supervisor #HTTP和WS的进程管理
