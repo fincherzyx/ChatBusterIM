@@ -32,7 +32,7 @@ unit-test:
     # TODO End: [Student] Install dependencies
   script:
     # TODO Start: [Student] Migrate and run tests
-    - python3 manage.py makemigrations user
+    - python3 manage.py makemigrations
     - python3 manage.py migrate
     - ./test.sh
     # TODO End: [Student] Migrate and run tests
