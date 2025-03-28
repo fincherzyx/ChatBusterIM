@@ -18,6 +18,7 @@ import pytest
 class UserTests(TransactionTestCase):
 # Create your tests here.
     # Initializer 
+    @pytest.mark.django_db
     def setUp(self):
         user1 = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", avatar="default.png", email="ash2@ash.com")
