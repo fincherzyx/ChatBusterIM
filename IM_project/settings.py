@@ -87,24 +87,24 @@ ASGI_APPLICATION = "IM_project.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
-        "NAME": "im_db",
+        "NAME": "im_backend",  # "im_db",
         # "OPTIONS": {
         #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
         # }
-        "USER": "myuser",
-        "PASSWORD": "mypassword",
-        "HOST": "IM-db.BugBusters42.secoder.local",
+        "USER": "root",  # "myuser",
+        "PASSWORD": "lhz060419",  # "mypassword",
+        "HOST": "127.0.0.1",  # "IM-db.BugBusters42.secoder.local",
         "PORT": "3306",
     },
     "test": {
         "ENGINE": "django.db.backends.mysql",
-        "NAME": "test_im_db",
+        "NAME": "test1_im_backend",  # "test_im_db",
         # "OPTIONS": {
         #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
         # },
-        "USER": "myuser",
-        "PASSWORD": "mypassword",
-        "HOST": "IM-db.BugBusters42.secoder.local",
+        "USER": "root",  # "myuser",
+        "PASSWORD": "lhz060419",  # "mypassword",
+        "HOST": "127.0.0.1",  # "IM-db.BugBusters42.secoder.local",
         "PORT": "3306",
     },
 }

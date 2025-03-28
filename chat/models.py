@@ -22,8 +22,8 @@ class Chat(models.Model):
         return f"{self.chat_type} - {self.id}"
 
 class ChatParticipant(models.Model):
-    chat = models.ForeignKey(Chat, on_delete=models.CASCADE)
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    chat = models.ForeignKey(Chat, on_delete=models.CASCADE, db_index=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, db_index=True)
     joined_at = models.DateTimeField(auto_now_add=True)
     is_admin = models.BooleanField(default=False)   # 未来加群管理
     nickname = models.CharField(max_length=50, blank=True)  # 群内备注
