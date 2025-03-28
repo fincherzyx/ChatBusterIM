@@ -4,6 +4,7 @@ import json
 from utils.utils_jwt import check_jwt_token  # 导入你写的 JWT 工具
 from user.models import User
 from urllib.parse import parse_qs 
+from asgiref.sync import sync_to_async
 
 class JWTAuthMiddleware:
     def __init__(self, inner):
@@ -24,9 +25,9 @@ class JWTAuthMiddleware:
                 user = await self.get_user(payload['username'])
                 scope['user'] = user
             else:
-                scope['user'] =  User.get_anonymous_user()
+                scope['user'] = await sync_to_async(User.get_anonymous_user)()
         else:
-            scope['user'] = User.get_anonymous_user()
+            scope['user'] = await sync_to_async(User.get_anonymous_user)()
 
         # 调用 WebSocket 消费者
         return await self.inner(scope, receive, send)

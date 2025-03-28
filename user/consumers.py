@@ -42,10 +42,11 @@ class FriendConsumer(AsyncWebsocketConsumer):
             return [4008, str(e)]
 
     async def send_friend_request(self, data):
-        receiver_id = data['receiver_id']
-        if not receiver_id:
+        try:
+            receiver_id = data['receiver_id']
+        except KeyError:
             await send_ws_error(self,4004, "receiver_id not found")
-            return 
+            return
         try:
             created =await self.create_request(receiver_id)
             if created == SUCCESS:
@@ -88,8 +89,9 @@ class FriendConsumer(AsyncWebsocketConsumer):
         except FriendRequestError as e:
             return [4006, str(e)]
     async def accept_friend_request(self,data):
-        sender_id = data['sender_id']
-        if not sender_id:
+        try:
+            sender_id = data['sender_id']
+        except KeyError:
             await send_ws_error(self,4004, "sender_id not found")
             return
         accepted = await self.accept_request(sender_id)
@@ -119,8 +121,9 @@ class FriendConsumer(AsyncWebsocketConsumer):
         except FriendRequestError as e:
             return [4006, str(e)]
     async def reject_friend_request(self,data):
-        sender_id = data['sender_id']
-        if not sender_id:
+        try:
+            sender_id = data['sender_id']
+        except KeyError:
             await send_ws_error(self,4004, "sender_id not found")
             return
         accepted = await self.reject_request(sender_id)
