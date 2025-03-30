@@ -19,5 +19,13 @@ async def send_ws_success(consumer, action, data=None):
         'data': data,
     }))
 
+async def send_ws_broadcast(consumer, status, broadcastby , data=None):
+    await consumer.send(text_data=json.dumps({
+        'action': 'broadcast',
+        'status': status,
+        'broadcastby': broadcastby,
+        'data': data,
+    }))
+
 class FriendRequestError(Exception):
     pass

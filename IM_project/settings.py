@@ -29,6 +29,11 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 # TODO Start: [Student] Disable debug mode in production
 DEBUG = False if os.getenv("DEPLOY") else True
 # TODO End: [Student] Disable debug mode in production
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer",  # 测试环境用内存层
+    },
+}
 
 
 ALLOWED_HOSTS = ["*"]  # Insecure
