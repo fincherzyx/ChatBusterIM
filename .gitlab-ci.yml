@@ -19,6 +19,7 @@ build:
   # TODO Start: [Student] Set as only main
   only:
     - master
+    - dev
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -54,4 +55,5 @@ deploy:
   # TODO Start: [Student] Set as only main
   only:
     - master
+    - dev
   # TODO End: [Student] Set as only main
