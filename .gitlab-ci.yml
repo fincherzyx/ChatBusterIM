@@ -10,7 +10,7 @@ stages:
 build:
   stage: build
   script:
-    - echo "SECRET_KEY=${SECRET_KEY}" > .env
+    # - echo "SECRET_KEY=${SECRET_KEY}" > .env
     - export BUILD_IMAGE_NAME=$CI_REGISTRY_IMAGE
     - export BUILD_IMAGE_TAG=$CI_COMMIT_REF_SLUG
     - export BUILD_IMAGE_USERNAME=$CI_REGISTRY_USER

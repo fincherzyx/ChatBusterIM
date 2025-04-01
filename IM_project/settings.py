@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+import json
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,8 +23,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-load_dotenv()
-SECRET_KEY = os.getenv("SECRET_KEY")
+# load_dotenv()
+# SECRET_KEY = os.getenv("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # TODO Start: [Student] Disable debug mode in production
@@ -88,32 +89,40 @@ ASGI_APPLICATION = "IM_project.wsgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": "im_db",
-        # "OPTIONS": {
-        #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
-        # }
-        "USER": "myuser",
-        "PASSWORD": "mypassword",
-        "HOST": "IM-db.BugBusters42.secoder.local",
-        "PORT": "3306",
-    },
-    "test": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": "test_im_db",
-        # "OPTIONS": {
-        #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
+if os.path.isfile("config/production.json"):
+    with open("config/production.json", "r") as f:
+        env = json.load(f)
+    SECRET_KEY = env["SECRET_KEY"]
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": env["MYSQL_NAME"],
+            # "OPTIONS": {
+            #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
+            # }
+            "USER": env["MYSQL_USER"],
+            "PASSWORD": env["MYSQL_PASSWORD"],
+            "HOST": env["MYSQL_HOST"],
+            "PORT": env["MYSQL_PORT"],
+        },
+        # "test": {
+        #     "ENGINE": "django.db.backends.mysql",
+        #     "NAME": "test_im_db",
+        #     "USER": env["MYSQL_USER"],
+        #     "PASSWORD": env["MYSQL_PASSWORD"],
+        #     "HOST": env["MYSQL_HOST"],
+        #     "PORT": env["MYSQL_PORT"],
         # },
-        "USER": "myuser",
-        "PASSWORD": "mypassword",
-        "HOST": "IM-db.BugBusters42.secoder.local",
-        "PORT": "3306",
-    },
-}
-
+    }
+else:
+    SECRET_KEY= "django-insecure-4v3@#&*^$"
+    DEBUG = False
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
