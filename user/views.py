@@ -27,11 +27,11 @@ def register(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
 
-    # Request body example: {"userName": "Ashitemaru", "password": "123456"}
+    # Request body example: {"username": "Ashitemaru", "password": "123456"}
     body = json.loads(req.body.decode("utf-8"))
 
     username = require(
-        body, "userName", "string", err_msg="Missing or error type of [userName]"
+        body, "username", "string", err_msg="Missing or error type of [username]"
     )
     password = require(
         body, "password", "string", err_msg="Missing or error type of [password]"
@@ -58,11 +58,11 @@ def login(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
 
-    # Request body example: {"userName": "Ashitemaru", "password": "123456"}
+    # Request body example: {"username": "Ashitemaru", "password": "123456"}
     body = json.loads(req.body.decode("utf-8"))
 
     username = require(
-        body, "userName", "string", err_msg="Missing or error type of [userName]"
+        body, "username", "string", err_msg="Missing or error type of [username]"
     )
     password = require(
         body, "password", "string", err_msg="Missing or error type of [password]"
@@ -112,7 +112,7 @@ def info(req: HttpRequest):
     body = json.loads(req.body.decode("utf-8"))
 
     username = require(
-        body, "userName", "string", err_msg="Missing or error type of [userName]"
+        body, "username", "string", err_msg="Missing or error type of [username]"
     )
 
     # Get the user object
@@ -161,7 +161,7 @@ def account(req: HttpRequest):
         return request_failed(4, "Token invalid", status_code=401)
     body = json.loads(req.body.decode("utf-8"))
     username = require(
-        body, "userName", "string", err_msg="Missing or error type of [userName]"
+        body, "username", "string", err_msg="Missing or error type of [username]"
     )
     newpwd = require(
         body, "newPassword", "string", err_msg="Missing or error type of [password]"
@@ -215,7 +215,7 @@ def delete_friend(req:HttpRequest):
         user = User.get_nonanonymous(name=user_data["username"])
         body = json.loads(req.body.decode("utf-8"))
         username = require(
-            body, "userName", "string", err_msg="Missing or error type of [userName]"
+            body, "username", "string", err_msg="Missing or error type of [username]"
         )
         user2  = User.get_nonanonymous(name=username)
     except User.DoesNotExist:
