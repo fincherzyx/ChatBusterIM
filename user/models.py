@@ -113,12 +113,20 @@ class Friend(models.Model):
         Friend_request.objects.filter(sender=user1, receiver=user2).delete()
         Friend_request.objects.filter(sender=user2, receiver=user1).delete()
         return True
+    
+class Tag(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tags")  # 让 Tag 归属于某个用户
+    name = models.CharField(max_length=50)
+
+    class Meta:
+        unique_together = ('owner', 'name') 
         
 class FriendProfile(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='me')
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='friend')
     remark = models.CharField(max_length=100, blank=True, null=True)  # 备注
     is_starred = models.BooleanField(default=False)  # 置顶
+    tag = models.ManyToManyField(Tag, blank=True)  # 多对多关系，允许一个好友有多个标签
     # 甚至可以加标签、分组、聊天背景色等等
     class Meta:
         unique_together =('owner','friend')

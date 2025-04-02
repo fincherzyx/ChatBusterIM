@@ -587,6 +587,14 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 7)
+    
+    def test_search_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username": "Ashitemaru"}
+        res = self.client.post("/search", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(len(res.json()['User']), 2)
 
     def test_verify_non_existing_user(self):
         headers = self.generate_header("NonExistingUser")
@@ -604,14 +612,14 @@ class UserTests(TransactionTestCase):
     
     def test_account_user_not_exist(self):
         headers = self.generate_header("NonExistingUser")
-        data = {"username": "NewUser", "newPassword": "123333", "email": "Ash@ash.com"}
+        data = {"username": "NewUser", "newpassword": "123333", "email": "Ash@ash.com"}
         res = self.client.post("/account", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 5)
 
     def test_account_user_exist(self):
         headers = self.generate_header("Ashitemaru")
-        data = {"username": "Ashitemaru", "newPassword": "123456","email": "Ash@ash.com"}
+        data = {"username": "Ashitemaru", "newpassword": "123456","email": "Ash@ash.com"}
         res = self.client.post("/account", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)

@@ -121,6 +121,40 @@ def info(req: HttpRequest):
         return request_success({"User":user.serialize()})
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
+    
+@CheckRequire
+def search(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    token = req.headers.get("Authorization")
+    if not token:
+        return request_failed(3, "Token not found", status_code=401)
+
+    # Check the token
+    user_data = check_jwt_token(token[7:])
+    if user_data is None:
+        return request_failed(4, "Token invalid", status_code=401)
+    try:
+        auth_username= user_data["username"]
+        temporary_user = User.get_nonanonymous(name=auth_username)
+    except User.DoesNotExist:
+        return request_failed(7, "Auth failed", status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+
+    # Get the user object
+    try:
+        users = User.objects.filter(name__icontains=username).exclude(name=temporary_user.name)
+        return request_success({"User":[
+            user.serialize() for user in users
+        ]})
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
 
 @CheckRequire
 def verify(req: HttpRequest):
@@ -146,7 +180,7 @@ def verify(req: HttpRequest):
         return request_success({"isVerified": True})
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
-    
+@CheckRequire  
 def account(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
@@ -164,7 +198,7 @@ def account(req: HttpRequest):
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
     newpwd = require(
-        body, "newPassword", "string", err_msg="Missing or error type of [password]"
+        body, "newpassword", "string", err_msg="Missing or error type of [password]"
     )
     email = require(
         body, "email", "string", err_msg="Missing or error type of [email]"
@@ -179,6 +213,7 @@ def account(req: HttpRequest):
         return request_success({"token": generate_jwt_token(user.name)})
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
+    
 @CheckRequire   
 def friendlist(req: HttpRequest):
     if req.method != "POST":
