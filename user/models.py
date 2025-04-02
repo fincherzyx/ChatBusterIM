@@ -15,7 +15,7 @@ class User(models.Model):
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
     created_time = models.FloatField(default=utils_time.get_timestamp)
     email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
-    avatar = models.CharField(max_length=MAX_CHAR_LENGTH, default="default.png")
+    avatar = models.ImageField(upload_to='avatar/', default='avatar/default.png')
     # id, BigAutoField, primary_key=True
     # name, CharField, max_length=MAX_CHAR_LENGTH, unique=True
     # password, CharField, max_length=MAX_CHAR_LENGTH
@@ -33,7 +33,7 @@ class User(models.Model):
                 "username": self.name,
                 "createdAt": self.created_time,
                 "email": self.email,
-                "avatar": self.avatar,
+                "avatar": self.avatar.url,
             }
         else:
             raise ValueError("Invalid User")

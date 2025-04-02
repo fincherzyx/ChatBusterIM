@@ -16,9 +16,12 @@ from dotenv import load_dotenv
 import json
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent
 
-
+# 图片存储路径
+MEDIA_URL = '/media/'  # 对外公开的 URL
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')  # 存储图片的目录
+AVATAR_ROOT = os.path.join(MEDIA_ROOT, 'avatar')  # 存储头像的目录
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
@@ -29,6 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: don't run with debug turned on in production!
 # TODO Start: [Student] Disable debug mode in production
 DEBUG = False if os.getenv("DEPLOY") else True
+# DEBUG = True
 # TODO End: [Student] Disable debug mode in production
 CHANNEL_LAYERS = {
     "default": {
@@ -116,7 +120,6 @@ if os.path.isfile("config/production.json"):
     }
 else:
     SECRET_KEY= "django-insecure-4v3@#&*^$"
-    DEBUG = False
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -164,3 +167,7 @@ STATIC_URL = "static/"
 # https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+if __name__ == "__main__":
+    print("MEDIA_ROOT=",MEDIA_ROOT)
+    print("DEBUG=",DEBUG)

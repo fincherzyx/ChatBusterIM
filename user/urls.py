@@ -12,3 +12,4 @@ urlpatterns = [
     path("account", views.account),
     path("friend/list",views.friendlist),
 ]
+

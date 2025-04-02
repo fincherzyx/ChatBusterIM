@@ -14,15 +14,17 @@ from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
 from IM_project.asgi import application
 import pytest
+import os
+from django.conf import settings
 
 class UserTests(TransactionTestCase):
 # Create your tests here.
     # Initializer 
     @pytest.mark.django_db
     def setUp(self):
-        user1 = User.objects.create(name="Ashitemaru", password="123456", avatar="default.png", email="ash@ash.com")
-        user2 = User.objects.create(name="Ashitemaru2", password="123456", avatar="default.png", email="ash2@ash.com")
-        user3 = User.objects.create(name="Ashitemaru3", password="123456", avatar="default.png", email="ash3@ash.com")
+        user1 = User.objects.create(name="Ashitemaru", password="123456", email="ash@ash.com")
+        user2 = User.objects.create(name="Ashitemaru2", password="123456",email="ash2@ash.com")
+        user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
         friend ,created = Friend.make_friend(user1,user2)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
@@ -573,6 +575,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.json()["User"]["avatar"], "/media/avatar/default.png")
 
     def test_non_existing_user_info(self):
         headers = self.generate_header("Ashitemaru")
@@ -637,3 +640,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/friend/list", content_type="application/json", **headers)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 5)
+
+    def test_image(self):
+        file_path = os.path.join(settings.MEDIA_ROOT, "default.png")
+        self.assertEqual(os.path.exists(file_path), True)

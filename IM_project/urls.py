@@ -14,10 +14,17 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.conf import settings
+from django.conf.urls.static import static
 from django.urls import path, include
+from django.views.static import serve
+from django.urls import re_path
 
 urlpatterns = [
-    # path('', include("board.urls")),
     path('', include("user.urls")),  
     # path('', include("chat.urls")),
 ]
+
+if settings.DEBUG:  # 只有 DEBUG=True 时才提供 media 目录的访问
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
