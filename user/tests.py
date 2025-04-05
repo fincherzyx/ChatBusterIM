@@ -1,7 +1,7 @@
 import random
 from wsgiref import headers
 from django.test import TestCase, Client, TransactionTestCase
-from user.models import User, Friend_request, Friend
+from user.models import *
 import datetime
 import hashlib
 import hmac
@@ -24,10 +24,16 @@ class UserTests(TransactionTestCase):
     # Initializer
     @pytest.mark.django_db
     def setUp(self):
-        user1 = User.objects.create(name="Ashitemaru", password="123456", email="ash@ash.com")
-        user2 = User.objects.create(name="Ashitemaru2", password="123456",email="ash2@ash.com")
+        user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
+        user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
-        friend ,created = Friend.make_friend(user1,user2)
+        user4 = User.objects.create(name="Ashitemaru4", password="123456", email="ash4@ash.com")
+        stranger1 = User.objects.create(name="stranger1",password="123456",email = "stanger@unknown.com")
+        friend1 ,created = Friend.make_friend(user1,user2)
+        friend2 ,created = Friend.make_friend(user1,user3)
+        friend3 ,created = Friend.make_friend(user1,user4)
+        tag1 = Tag.objects.create(name="tag1", owner=user1)
+        FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
         # * header
@@ -544,8 +550,8 @@ class UserTests(TransactionTestCase):
         data = {"username": "NonExistingUser", "password": "123456"}
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 2)
-
+        self.assertEqual(res.json()["code"], 5)
+    
     def test_login_illegal_method(self):
         res = self.client.get("/login")
         self.assertEqual(res.status_code, 405)
@@ -599,7 +605,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/search", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
-        self.assertEqual(len(res.json()['User']), 2)
+        self.assertEqual(len(res.json()['User']), 3)
 
     def test_verify_non_existing_user(self):
         headers = self.generate_header("NonExistingUser")
@@ -642,7 +648,43 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/friend/list", content_type="application/json", **headers)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 5)
-
+    def test_init_tag_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"dupicants", "users": ["Ashitemaru2","Ashitemaru3"]}
+        res = self.client.post("/tag/init", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+    def test_init_tag_already_exists(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"tag1", "users": ["Ashitemaru2","Ashitemaru3"]}
+        res = self.client.post("/tag/init", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 10)
+        self.assertEqual(res.status_code, 401)
+    def test_init_tag_user_not_friends(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"stranger", "users": ["stranger1","Ashitemaru3"]}
+        res = self.client.post("/tag/init", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 8)
+        self.assertEqual(res.status_code, 401)
+    def test_init_tag_user_not_exists(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"stranger", "users": ["nobody","Ashitemaru3"]}
+        res = self.client.post("/tag/init", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.status_code, 401)
+    def test_get_tag_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"tag1"}
+        res = self.client.post("/tag/get", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["users"][0]["username"], "Ashitemaru2")
+    def test_get_tag_not_exists(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"nonsense"}
+        res = self.client.post("/tag/get", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 10)
+        self.assertEqual(res.status_code, 401)
     def test_image(self):
         file_path = os.path.join(settings.AVATAR_ROOT, "default.png")
         self.assertEqual(os.path.exists(file_path), True)

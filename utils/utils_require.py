@@ -44,7 +44,7 @@ def require(body, key, type="string", err_msg=None, err_code=-2):
         except:
             raise KeyError(err_msg, err_code)
     
-    if type == "string":
+    elif type == "string":
         try:
             val = str(val)
             return val

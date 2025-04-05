@@ -5,7 +5,6 @@ import time
 import json
 import base64
 from typing import Optional
-
 # c.f. https://thuse-course.github.io/course-index/basic/jwt/#jwt
 # !Important! Change this to your own salt, better randomly generated!"
 SALT = "sretsuBguB".encode("utf-8")
@@ -80,3 +79,4 @@ def check_jwt_token(token: str) -> Optional[dict]:
         return None
     
     return payload["data"]
+

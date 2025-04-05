@@ -7,7 +7,7 @@ from django.core.files.storage import default_storage
 from pydantic import Json
 
 from IM_project.settings import MEDIA_ROOT, AVATAR_ROOT
-from user.models import User, Friend
+from user.models import *
 from utils.utils_request import (
     BAD_METHOD,
     request_failed,
@@ -17,7 +17,18 @@ from utils.utils_request import (
 from utils.utils_require import MAX_CHAR_LENGTH, CheckRequire, require
 from utils.utils_time import get_timestamp
 from utils.utils_jwt import generate_jwt_token, check_jwt_token
+@CheckRequire
+def user_jwt(req):
+    
+    token = req.headers.get("Authorization")
+    if not token:
+        return [3, "Token not found", 401]
 
+    # Check the token
+    user_data = check_jwt_token(token[7:])
+    if user_data is None:
+        return [4, "Token invalid", 401]
+    return [0,user_data]
 
 @CheckRequire
 def startup(req: HttpRequest):
@@ -81,14 +92,14 @@ def login(req: HttpRequest):
     # If the user does not exist, create a new user and save; while if the user exists, check the password
     # If new user or checking success, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
     # Else return request_failed with code 2, "Wrong password", http status code 401
-    if not User.objects.filter(name=username).exists():
-        return request_failed(2, "User not exists", status_code=401)
-    else:
-        user = User.objects.get(name=username)
+    try:
+        user = User.get_nonanonymous(name=username)
         if user.password == password:
             return request_success({"token": generate_jwt_token(username)})
         else:
             return request_failed(2, "Wrong password", status_code=401)
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
     # TODO End: [Student] Finish the login function according to the comments above
 
 
@@ -105,14 +116,11 @@ def info(req: HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    token = req.headers.get("Authorization")
-    if not token:
-        return request_failed(3, "Token not found", status_code=401)
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return request_failed(4, "Token invalid", status_code=401)
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
     try:
         auth_username= user_data["username"]
         temporary_user = User.get_nonanonymous(name=auth_username)
@@ -136,15 +144,11 @@ def search(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
 
-    # Get the token from the request header
-    token = req.headers.get("Authorization")
-    if not token:
-        return request_failed(3, "Token not found", status_code=401)
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return request_failed(4, "Token invalid", status_code=401)
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
     try:
         auth_username= user_data["username"]
         temporary_user = User.get_nonanonymous(name=auth_username)
@@ -170,18 +174,15 @@ def verify(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     
-    token = req.headers.get("Authorization")
-    if not token:
-        return request_failed(3, "Token not found", status_code=401)
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return request_failed(4, "Token invalid", status_code=401)
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
 
     # Get the user object
     try:
-        user = User.objects.get(name=user_data["username"])
+        user = User.get_nonanonymous(name=user_data["username"])
         if user.password != require(
             json.loads(req.body.decode("utf-8")), "password", "string", err_msg="Missing or error type of [password]"
         ):
@@ -194,14 +195,11 @@ def account(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     
-    token = req.headers.get("Authorization")
-    if not token:
-        return request_failed(3, "Token not found", status_code=401)
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return request_failed(4, "Token invalid", status_code=401)
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
     body = json.loads(req.body.decode("utf-8"))
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
@@ -213,7 +211,7 @@ def account(req: HttpRequest):
         body, "email", "string", err_msg="Missing or error type of [email]"
     )
     try:
-        user = User.objects.get(name=user_data["username"])
+        user = User.get_nonanonymous(name=user_data["username"])
         if newpwd != '':
             user.password = newpwd
         user.name= username
@@ -228,16 +226,13 @@ def friendlist(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     
-    token = req.headers.get("Authorization")
-    if not token:
-        return request_failed(3, "Token not found", status_code=401)
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return request_failed(4, "Token invalid", status_code=401)
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
     try:
-        user = User.objects.get(name=user_data["username"])
+        user = User.get_nonanonymous(name=user_data["username"])
         return request_success({"friendlist":user.friendlist()})
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
@@ -247,14 +242,11 @@ def delete_friend(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     
-    token = req.headers.get("Authorization")
-    if not token:
-        return request_failed(3, "Token not found", status_code=401)
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return request_failed(4, "Token invalid", status_code=401)
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
     try:
         user = User.get_nonanonymous(name=user_data["username"])
         body = json.loads(req.body.decode("utf-8"))
@@ -268,6 +260,73 @@ def delete_friend(req:HttpRequest):
         Friend.delete_friends(user,user2)
     except ValueError:
         request_failed(8,"Not Friend yet", status_code=401)
+
+@CheckRequire
+def init_tag(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    try:
+        user = User.get_nonanonymous(name=user_data["username"])
+        body = json.loads(req.body.decode("utf-8"))
+        tag = require(
+            body, "tag", "string", err_msg="Missing or error type of [tag]"
+        )
+        if len(tag) > 10:
+            return request_failed(9,"Tag too long", status_code=401)
+        if len(tag) < 1:
+            return request_failed(9,"Tag too short", status_code=401)
+        tag_users = require(
+            body, "users", "list", err_msg="Missing or error type of [tag_users]"
+        )
+        try:
+            tag_users = [User.get_nonanonymous(name=user) for user in tag_users]
+        except User.DoesNotExist:
+            return request_failed(5, "User not found", status_code=401)
+        tag_friendship = []
+        for tag_user in tag_users:
+            if not Friend.are_friends(user, tag_user):
+                return request_failed(8,"Not Friend yet", status_code=401)
+            tag_friendship.append(Friend.objects.get(user1=user, user2=tag_user))
+        _,created = Tag.objects.get_or_create(owner=user, name=tag)
+        if not created:
+            return request_failed(10,"Tag already exists", status_code=401)
+        for tag_user in tag_users:
+            profile = FriendProfile.objects.get(owner=user, friend=tag_user)
+            profile.tag.add(Tag.objects.get(owner=user, name=tag))
+            profile.save()
+        return request_success()
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
+    
+@CheckRequire
+def get_tag(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    try:
+        user = User.get_nonanonymous(name=user_data["username"])
+    except User.DoesNotExist:
+        return request_failed(5, "User not found", status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+    tag = require(
+        body, "tag", "string", err_msg="Missing or error type of [tag]"
+    )
+    try:
+        tag = Tag.objects.get(owner=user, name=tag)
+    except Tag.DoesNotExist:
+        return request_failed(10,"Tag not found", status_code=401)
+    tag_friendship = FriendProfile.objects.filter(owner=user, tag=tag)
+    return request_success({"users":[friendship.friend.serialize() for friendship in tag_friendship]})
+
         
 # @CheckRequire
 def update_avatar(req:HttpRequest,user:User):
