@@ -11,7 +11,7 @@ urlpatterns = [
     path("verify", views.verify),
     path("account", views.account),
     path("friend/list",views.friendlist),
-    path("tag/init",views.init_tag),
+    path("tag/set",views.init_tag),
     path("tag/get",views.get_tag),
 ]
 

@@ -4,7 +4,6 @@ import django
 from django.contrib.auth import logout as django_logout
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.core.files.storage import default_storage
-from pydantic import Json
 
 from IM_project.settings import MEDIA_ROOT, AVATAR_ROOT
 from user.models import *
@@ -283,6 +282,9 @@ def init_tag(req:HttpRequest):
         tag_users = require(
             body, "users", "list", err_msg="Missing or error type of [tag_users]"
         )
+        action = require(
+            body, "action", "string", err_msg="Missing or error type of [action]"
+        )
         try:
             tag_users = [User.get_nonanonymous(name=user) for user in tag_users]
         except User.DoesNotExist:
@@ -292,9 +294,12 @@ def init_tag(req:HttpRequest):
             if not Friend.are_friends(user, tag_user):
                 return request_failed(8,"Not Friend yet", status_code=401)
             tag_friendship.append(Friend.objects.get(user1=user, user2=tag_user))
-        _,created = Tag.objects.get_or_create(owner=user, name=tag)
-        if not created:
+        thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+        if (not created) and action == "create":
             return request_failed(10,"Tag already exists", status_code=401)
+        if action == "update":
+            thetag.delete()
+            Tag.objects.create(owner=user, name=tag)
         for tag_user in tag_users:
             profile = FriendProfile.objects.get(owner=user, friend=tag_user)
             profile.tag.add(Tag.objects.get(owner=user, name=tag))
@@ -316,16 +321,12 @@ def get_tag(req:HttpRequest):
         user = User.get_nonanonymous(name=user_data["username"])
     except User.DoesNotExist:
         return request_failed(5, "User not found", status_code=401)
-    body = json.loads(req.body.decode("utf-8"))
-    tag = require(
-        body, "tag", "string", err_msg="Missing or error type of [tag]"
-    )
-    try:
-        tag = Tag.objects.get(owner=user, name=tag)
-    except Tag.DoesNotExist:
-        return request_failed(10,"Tag not found", status_code=401)
-    tag_friendship = FriendProfile.objects.filter(owner=user, tag=tag)
-    return request_success({"users":[friendship.friend.serialize() for friendship in tag_friendship]})
+    tags = Tag.objects.filter(owner=user)
+    result = {}
+    for tag in tags:
+        tag_friendship = FriendProfile.objects.filter(owner=user, tag=tag)
+        result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
+    return request_success(result)
 
         
 # @CheckRequire
