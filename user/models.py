@@ -33,7 +33,7 @@ class User(models.Model):
                 "username": self.name,
                 "createdAt": self.created_time,
                 "email": self.email,
-                "avatar": self.avatar.url,
+                "avatar": "/api/"+self.avatar.url,
             }
         else:
             raise ValueError("Invalid User")
