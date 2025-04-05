@@ -84,8 +84,8 @@ class Friend(models.Model):
         # 创建或返回已存在的好友关系
         friend, created = cls.objects.get_or_create(user1=user1, user2=user2)
         if created:
-            FriendProfile.objects.get_or_create(owner= user1, friend = friend)
-            FriendProfile.objects.get_or_create(owner= user2, friend = friend)
+            FriendProfile.objects.get_or_create(owner= user1, friend = user2)
+            FriendProfile.objects.get_or_create(owner= user2, friend = user1)
         return friend, created
 
     @classmethod
@@ -106,8 +106,8 @@ class Friend(models.Model):
             raise ValueError("Friend relationship does not exist")
 
         # 删除 FriendProfile 双向
-        FriendProfile.objects.filter(owner=user1, friend=friend).delete()
-        FriendProfile.objects.filter(owner=user2, friend=friend).delete()
+        FriendProfile.objects.filter(owner=user1, friend=user2).delete()
+        FriendProfile.objects.filter(owner=user2, friend=user1).delete()
 
         # 删除双方的 FriendRequest（无论谁是 sender 或 receiver）
         Friend_request.objects.filter(sender=user1, receiver=user2).delete()
@@ -123,7 +123,7 @@ class Tag(models.Model):
         
 class FriendProfile(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='me')
-    friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='friend')
+    friend = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friend')
     remark = models.CharField(max_length=100, blank=True, null=True)  # 备注
     is_starred = models.BooleanField(default=False)  # 置顶
     tag = models.ManyToManyField(Tag, blank=True)  # 多对多关系，允许一个好友有多个标签
