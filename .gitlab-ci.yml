@@ -20,6 +20,7 @@ build:
   only:
     - master
     - dev
+    - agile
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -56,4 +57,5 @@ deploy:
   only:
     - master
     - dev
+    - agile
   # TODO End: [Student] Set as only main

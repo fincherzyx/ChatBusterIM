@@ -18,6 +18,7 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self, 4001, 'Auth Failed')
             return
         data = json.loads(text_data)
+        print(data)
         action = data.get('action')
 
         if action == 'send_friend_request':
