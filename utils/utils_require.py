@@ -30,19 +30,19 @@ def require(body, key, type="string", err_msg=None, err_code=-2):
     err_msg = f"Invalid parameters. Expected `{key}` to be `{type}` type."\
                 if err_msg is None else err_msg
     
-    # if type == "int":
-    #     try:
-    #         val = int(val)
-    #         return val
-    #     except:
-    #         raise KeyError(err_msg, err_code)
+    if type == "int":
+        try:
+            val = int(val)
+            return val
+        except:
+            raise KeyError(err_msg, err_code)
     
-    # elif type == "float":
-    #     try:
-    #         val = float(val)
-    #         return val
-    #     except:
-    #         raise KeyError(err_msg, err_code)
+    elif type == "float":
+        try:
+            val = float(val)
+            return val
+        except:
+            raise KeyError(err_msg, err_code)
     
     if type == "string":
         try:
@@ -51,12 +51,12 @@ def require(body, key, type="string", err_msg=None, err_code=-2):
         except:
             raise KeyError(err_msg, err_code)
     
-    # elif type == "list":
-    #     try:
-    #         assert isinstance(val, list)
-    #         return val
-    #     except:
-    #         raise KeyError(err_msg, err_code)
+    elif type == "list":
+        try:
+            assert isinstance(val, list)
+            return val
+        except:
+            raise KeyError(err_msg, err_code)
 
     else:
         raise NotImplementedError(f"Type `{type}` not implemented.", err_code)

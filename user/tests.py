@@ -1,4 +1,5 @@
 import random
+from wsgiref import headers
 from django.test import TestCase, Client, TransactionTestCase
 from user.models import User, Friend_request, Friend
 import datetime
@@ -16,10 +17,11 @@ from IM_project.asgi import application
 import pytest
 import os
 from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 class UserTests(TransactionTestCase):
-# Create your tests here.
-    # Initializer 
+    # Create your tests here.
+    # Initializer
     @pytest.mark.django_db
     def setUp(self):
         user1 = User.objects.create(name="Ashitemaru", password="123456", email="ash@ash.com")
@@ -251,7 +253,7 @@ class UserTests(TransactionTestCase):
         user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
         await sync_to_async(Friend_request.objects.create)(sender=user1, receiver=user2,status= 'rejected')
         # 创建 JWT Token
-       
+
         token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
         token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
 
@@ -537,13 +539,13 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2)
-    
+
     def test_login_non_existing_user(self):
         data = {"username": "NonExistingUser", "password": "123456"}
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2)
-    
+
     def test_login_illegal_method(self):
         res = self.client.get("/login")
         self.assertEqual(res.status_code, 405)
@@ -562,7 +564,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertTrue(res.json()["token"].count(".") == 2)
         self.assertTrue(User.objects.filter(name="NewUser").exists())
-    
+
     def test_register_existing_user(self):
         data = {"username": "Ashitemaru", "password": "123456", "email":"ash@ash.com"}
         res = self.client.post("/register", data=data, content_type="application/json")
@@ -590,7 +592,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 7)
-    
+
     def test_search_success(self):
         headers = self.generate_header("Ashitemaru")
         data = {"username": "Ashitemaru"}
@@ -612,7 +614,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2)
-    
+
     def test_account_user_not_exist(self):
         headers = self.generate_header("NonExistingUser")
         data = {"username": "NewUser", "newpassword": "123333", "email": "Ash@ash.com"}
@@ -626,7 +628,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/account", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
-    
+
     def test_friendlist_existing_user(self):
         headers = self.generate_header("Ashitemaru2")
         res = self.client.post("/friend/list", content_type="application/json", **headers)
@@ -634,7 +636,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         friend_list = res.json()["friendlist"]
         self.assertEqual(friend_list[0]["username"], "Ashitemaru")
-    
+
     def test_friendlist_non_existing_user(self):
         headers = self.generate_header("NonExistingUser")
         res = self.client.post("/friend/list", content_type="application/json", **headers)
@@ -642,5 +644,35 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 5)
 
     def test_image(self):
-        file_path = os.path.join(settings.MEDIA_ROOT, "default.png")
+        file_path = os.path.join(settings.AVATAR_ROOT, "default.png")
         self.assertEqual(os.path.exists(file_path), True)
+
+    def test_register_new_user_with_avatar(self):
+        # Create a temporary image file
+        avatar = SimpleUploadedFile(
+            "avatar.png", b"fake-image-data", content_type="image/png"
+        )
+        data = {"username": "NewUserWithAvatar", "password": "123456", "email": "new@mail.com"}
+        response = self.client.post(
+            "/register",
+            data={**data, "avatar": avatar},  # 将文件放在 data 中即可，Django 会识别
+            format="multipart",  # 关键点：告诉 test client 这是 multipart/form-data
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_register_new_user_with_avatar_too_large(self):
+        avatar = SimpleUploadedFile(
+            "avatar.png", b"fake-image-data"*10000, content_type="image/png"
+        )
+        data = {
+            "username": "NewUserWithAvatar",
+            "password": "123456",
+            "email": "new@mail.com",
+        }
+        response = self.client.post(
+            "/register",
+            data={**data, "avatar": avatar},  # 将文件放在 data 中即可，Django 会识别
+            format="multipart",  # 关键点：告诉 test client 这是 multipart/form-data
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["code"], 10)

@@ -2,8 +2,11 @@ import json
 import re
 import django
 from django.contrib.auth import logout as django_logout
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.core.files.storage import default_storage
+from pydantic import Json
 
+from IM_project.settings import MEDIA_ROOT, AVATAR_ROOT
 from user.models import User, Friend
 from utils.utils_request import (
     BAD_METHOD,
@@ -22,13 +25,16 @@ def startup(req: HttpRequest):
         "Congratulations! You have successfully installed the requirements. Go ahead!"
     )
 
-@CheckRequire
+# @CheckRequire
 def register(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
 
     # Request body example: {"username": "Ashitemaru", "password": "123456"}
-    body = json.loads(req.body.decode("utf-8"))
+    if req.content_type == 'application/json':
+        body = json.loads(req.body.decode("utf-8"))
+    else:
+        body = req.POST
 
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
@@ -36,7 +42,6 @@ def register(req: HttpRequest):
     password = require(
         body, "password", "string", err_msg="Missing or error type of [password]"
     )
-    avatar = "default.png"
 
     email = require(
         body, "email", "string", err_msg="Missing or error type of [email]"
@@ -48,7 +53,11 @@ def register(req: HttpRequest):
     if User.objects.filter(name=username).exists():
         return request_failed(1, "User already exists", status_code=400)
     else:
-        user = User(name=username, password=password, avatar=avatar,email= email)
+        user = User(name=username, password=password,email= email)
+        ret = update_avatar(req,user)
+        if type(ret) == JsonResponse:
+            return ret
+        user.avatar = ret
         user.save()
         return request_success({"token": generate_jwt_token(username)})
     # TODO End: [Student] Finish the register function according to the comments above
@@ -259,3 +268,17 @@ def delete_friend(req:HttpRequest):
         Friend.delete_friends(user,user2)
     except ValueError:
         request_failed(8,"Not Friend yet", status_code=401)
+        
+# @CheckRequire
+def update_avatar(req:HttpRequest,user:User):
+    avatar_file = req.FILES.get("avatar")
+    if not avatar_file:
+        return "default.png"
+    if avatar_file.size > 1e4:  # 10 kB
+        return request_failed(10, "Avatar file too large", status_code=401)
+    filename = f"avatar_{user.id}"
+    file_path = "avatar/"+filename
+    if default_storage.exists(file_path):
+        default_storage.delete(file_path)
+    file_path = default_storage.save(file_path, avatar_file)
+    return filename
