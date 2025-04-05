@@ -22,10 +22,13 @@ class UserTests(TransactionTestCase):
     # Initializer 
     @pytest.mark.django_db
     def setUp(self):
-        user1 = User.objects.create(name="Ashitemaru", password="123456", email="ash@ash.com")
-        user2 = User.objects.create(name="Ashitemaru2", password="123456",email="ash2@ash.com")
+        user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
+        user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
-        friend ,created = Friend.make_friend(user1,user2)
+        user4 = User.objects.create(name="Ashitemaru4", password="123456", email="ash4@ash.com")
+        friend1 ,created = Friend.make_friend(user1,user2)
+        friend2 ,created = Friend.make_friend(user1,user3)
+        friend3 ,created = Friend.make_friend(user1,user4)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
         # * header
@@ -597,7 +600,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/search", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
-        self.assertEqual(len(res.json()['User']), 2)
+        self.assertEqual(len(res.json()['User']), 3)
 
     def test_verify_non_existing_user(self):
         headers = self.generate_header("NonExistingUser")
@@ -640,7 +643,12 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/friend/list", content_type="application/json", **headers)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 5)
-
+    def test_init_tag_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"dupicants", "users": ["Ashitemaru2","Ashitemaru3"]}
+        res = self.client.post("/tag/init", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
     def test_image(self):
-        file_path = os.path.join(settings.MEDIA_ROOT, "default.png")
+        file_path = os.path.join(settings.AVATAR_ROOT, "default.png")
         self.assertEqual(os.path.exists(file_path), True)

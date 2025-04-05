@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 import json
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 # 图片存储路径
 MEDIA_URL = '/media/'  # 对外公开的 URL
