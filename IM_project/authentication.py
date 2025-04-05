@@ -11,13 +11,12 @@ class JWTAuthMiddleware:
         self.inner = inner
     
     async def __call__(self, scope, receive, send):
-        # 获取 headers 中的 Authorization 信息
-        headers = dict(scope.get('headers', []))
-        token_header = headers.get(b'authorization', None)
-        if token_header and token_header.startswith(b'Bearer '):
-            token = token_header[7:].decode()
-        else:
-            token = None
+        # 从 query_string 获取 token，例如 /ws/friend/?token=xxx
+        query_string = scope.get("query_string", b"").decode()
+        query_params = parse_qs(query_string)
+        token_list = query_params.get("token", [])
+
+        token = token_list[0] if token_list else None
         if token:
             # 使用你的 JWT 工具验证 token
             payload = check_jwt_token(token)
