@@ -11,7 +11,7 @@ class FriendConsumer(AsyncWebsocketConsumer):
         self.room_group_name = f"friend_request_{self.user.id}"
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
-        # await self.get_friend_request() # 连接时获取好友请求
+        await self.get_friend_request()
     
     async def receive(self, text_data):
         if self.user.name == ANONYMOUS_USERNAME:
@@ -22,8 +22,6 @@ class FriendConsumer(AsyncWebsocketConsumer):
 
         if action == 'send_friend_request':
             await self.send_friend_request(data)
-        # elif action == 'get_friend_request':
-        #     await self.get_friend_request()
         elif action== 'accept_friend_request':
             await self.accept_friend_request(data)
         elif action == 'reject_friend_request':
@@ -62,8 +60,6 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self, 4005, str(e))
             return
     async def friend_request_notification(self, event):
-        """ 被请求者接收 WebSocket 推送 """
-        """ 被请求者接收 WebSocket 推送 """
         data = {"message":event["message"]}
         await send_ws_broadcast(self, 'friend_request', event["broadcastby"], data)
     

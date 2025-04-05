@@ -19,6 +19,7 @@ django.setup()
 
 from IM_project.authentication import JWTAuthMiddleware
 import user.routing  # 你自己的 ws 路由
+import chat.routing
 
 application = ProtocolTypeRouter({
     "http": get_asgi_application(),  # 处理 HTTP 请求
@@ -26,6 +27,7 @@ application = ProtocolTypeRouter({
         AuthMiddlewareStack(
             URLRouter(
                 user.routing.websocket_urlpatterns  # 你的 ws 路由
+                + chat.routing.websocket_urlpatterns  # 聊天室的 ws 路由
             )
         )
     ),

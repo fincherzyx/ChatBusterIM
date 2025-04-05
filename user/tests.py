@@ -88,7 +88,7 @@ class UserTests(TransactionTestCase):
             "action": "send_friend_request",
             "receiver_id": user2.id  # 发送到 user2
         })
-
+        _ = await communicator.receive_json_from()
         # 接收响应
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
@@ -121,6 +121,7 @@ class UserTests(TransactionTestCase):
         })
 
         # 接收响应
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code']==4007
@@ -152,6 +153,7 @@ class UserTests(TransactionTestCase):
         })
 
         # 接收响应
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code']==4004
@@ -184,6 +186,7 @@ class UserTests(TransactionTestCase):
         })
 
         # 接收响应
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code'] ==4008
@@ -216,6 +219,7 @@ class UserTests(TransactionTestCase):
         })
 
         # 接收响应
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code'] ==4008
@@ -246,6 +250,7 @@ class UserTests(TransactionTestCase):
         })
 
         # 接收响应
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code'] ==4008
@@ -283,11 +288,13 @@ class UserTests(TransactionTestCase):
         })
 
         # 发送者 (user1) 接收发送成功响应
+        _ = await sender_ws.receive_json_from()
         response = await sender_ws.receive_json_from()
         assert response['action'] == 'send_friend_request'
         assert response['status'] == 'success'
 
         # **接收者 (user2) 应该收到好友请求通知**
+        _ = await receiver_ws.receive_json_from()
         notification = await receiver_ws.receive_json_from()
         assert notification['status'] == 'friend_request'
         assert notification['broadcastby'] == user1.id
@@ -324,11 +331,13 @@ class UserTests(TransactionTestCase):
         })
 
         # 发送者 (user1) 接收发送成功响应
+        _ = await sender_ws.receive_json_from()
         response = await sender_ws.receive_json_from()
         assert response['action'] == 'send_friend_request'
         assert response['status'] == 'success'
 
         # **接收者 (user2) 应该收到好友请求通知**
+        _ = await receiver_ws.receive_json_from()
         notification = await receiver_ws.receive_json_from()
         assert notification['status'] == 'friend_request'
         assert notification['broadcastby'] == user1.id
@@ -365,9 +374,10 @@ class UserTests(TransactionTestCase):
             'action': 'accept_friend_request',
             'sender_id': sender.id
         })
+        _ = await communicator_receiver.receive_json_from()
         response = await communicator_receiver.receive_json_from()
         assert response['status']== 'success'
-
+        _ = await communicator_sender.receive_json_from()
         notification = await communicator_sender.receive_json_from()
         assert notification['status'] == 'friend_accept'
         assert notification['broadcastby'] == receiver.id
@@ -404,6 +414,7 @@ class UserTests(TransactionTestCase):
             'action': 'accept_friend_request',
             'sender_id': sender.id
         })
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
@@ -431,6 +442,7 @@ class UserTests(TransactionTestCase):
             'action': 'accept_friend_request',
             'sender_id': sender.id
         })
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
@@ -464,9 +476,11 @@ class UserTests(TransactionTestCase):
             'action': 'reject_friend_request',
             'sender_id': sender.id
         })
+        _ = await communicator_receiver.receive_json_from()
         response = await communicator_receiver.receive_json_from()
         assert response['status']== 'success'
 
+        _ = await communicator_sender.receive_json_from()
         notification = await communicator_sender.receive_json_from()
         assert notification['status'] == 'friend_reject'
         assert notification['broadcastby'] == receiver.id
@@ -499,6 +513,7 @@ class UserTests(TransactionTestCase):
             'action': 'reject_friend_request',
             'sender_id': sender.id
         })
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
@@ -526,6 +541,7 @@ class UserTests(TransactionTestCase):
             'action': 'reject_friend_request',
             'sender_id': sender.id
         })
+        _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
