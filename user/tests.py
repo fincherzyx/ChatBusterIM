@@ -346,6 +346,50 @@ class UserTests(TransactionTestCase):
         # 断开 WebSocket 连接
         await sender_ws.disconnect()
         await receiver_ws.disconnect()
+    
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_send_friend_request_2(self):
+        user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
+        user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
+
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 发送者 (user1) WebSocket 连接
+        sender_ws = WebsocketCommunicator(application, "/ws/friend/")
+        sender_ws.scope['headers'] = [(b'authorization', f'Bearer {token1}'.encode())]
+        connected, _ = await sender_ws.connect()
+        assert connected
+
+        
+
+        # 发送者 (user1) 发送好友请求
+        await sender_ws.send_json_to({
+            "action": "send_friend_request",
+            "receiver_id": user2.id
+        })
+
+        # 发送者 (user1) 接收发送成功响应
+        _ = await sender_ws.receive_json_from()
+        response = await sender_ws.receive_json_from()
+        assert response['action'] == 'send_friend_request'
+        assert response['status'] == 'success'
+
+        # 接收者 (user2) WebSocket 连接
+        receiver_ws = WebsocketCommunicator(application, "/ws/friend/")
+        receiver_ws.scope['headers'] = [(b'authorization', f'Bearer {token2}'.encode())]
+        connected, _ = await receiver_ws.connect()
+        assert connected
+
+        # **接收者 (user2) 应该收到好友请求通知**
+        notification = await receiver_ws.receive_json_from()
+        assert notification['status'] == 'success'
+        assert len(notification['data']['receive'])==1
+
+        # 断开 WebSocket 连接
+        await sender_ws.disconnect()
+        await receiver_ws.disconnect()
 
     @pytest.mark.django_db
     @pytest.mark.asyncio
