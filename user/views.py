@@ -6,7 +6,8 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.core.files.storage import default_storage
 
 from IM_project.settings import MEDIA_ROOT, AVATAR_ROOT
-from user.models import *
+from IM_project.safemethods import *
+from user.models import User, Friend, Tag, FriendProfile
 from utils.utils_request import (
     BAD_METHOD,
     request_failed,
@@ -60,10 +61,10 @@ def register(req: HttpRequest):
     # TODO Start: [Student] Finish the register function according to the comments below
     # If the user already exists, return request_failed with code 1, "User already exists", http status code 400
     # Else create a new user and save, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
-    if User.objects.filter(name=username).exists():
+    if UserManager.filter(name=username).exists():
         return request_failed(1, "User already exists", status_code=400)
     else:
-        user = User(name=username, password=password,email= email)
+        user = UserManager.create(name=username, password=password,email= email)
         ret = update_avatar(req,user)
         if type(ret) == JsonResponse:
             return ret
@@ -92,12 +93,12 @@ def login(req: HttpRequest):
     # If new user or checking success, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
     # Else return request_failed with code 2, "Wrong password", http status code 401
     try:
-        user = User.get_nonanonymous(name=username)
+        user = UserManager.get(name=username)
         if user.password == password:
             return request_success({"token": generate_jwt_token(username)})
         else:
             return request_failed(2, "Wrong password", status_code=401)
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     # TODO End: [Student] Finish the login function according to the comments above
 
@@ -122,8 +123,8 @@ def info(req: HttpRequest):
         user_data = result[1]
     try:
         auth_username= user_data["username"]
-        temporary_user = User.get_nonanonymous(name=auth_username)
-    except User.DoesNotExist:
+        temporary_user = UserManager.get(name=auth_username)
+    except ObjectDoesNotExist:
         return request_failed(7, "Auth failed", status_code=401)
     body = json.loads(req.body.decode("utf-8"))
 
@@ -133,9 +134,9 @@ def info(req: HttpRequest):
 
     # Get the user object
     try:
-        user = User.get_nonanonymous(name=username)
+        user = UserManager.get(name=username)
         return request_success({"User":user.serialize()})
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire
@@ -150,8 +151,8 @@ def search(req: HttpRequest):
         user_data = result[1]
     try:
         auth_username= user_data["username"]
-        temporary_user = User.get_nonanonymous(name=auth_username)
-    except User.DoesNotExist:
+        temporary_user = UserManager.get(name=auth_username)
+    except ObjectDoesNotExist:
         return request_failed(7, "Auth failed", status_code=401)
     body = json.loads(req.body.decode("utf-8"))
 
@@ -161,11 +162,11 @@ def search(req: HttpRequest):
 
     # Get the user object
     try:
-        users = User.objects.filter(name__icontains=username).exclude(name=temporary_user.name)
+        users = UserManager.filter(name__icontains=username).exclude(name=temporary_user.name)
         return request_success({"User":[
             user.serialize() for user in users
         ]})
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
 
 @CheckRequire
@@ -181,13 +182,13 @@ def verify(req: HttpRequest):
 
     # Get the user object
     try:
-        user = User.get_nonanonymous(name=user_data["username"])
+        user = UserManager.get(name=user_data["username"])
         if user.password != require(
             json.loads(req.body.decode("utf-8")), "password", "string", err_msg="Missing or error type of [password]"
         ):
             return request_failed(2, "Wrong password", status_code=401)
         return request_success({"isVerified": True})
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
 @CheckRequire  
 def account(req: HttpRequest):
@@ -210,14 +211,14 @@ def account(req: HttpRequest):
         body, "email", "string", err_msg="Missing or error type of [email]"
     )
     try:
-        user = User.get_nonanonymous(name=user_data["username"])
+        user = UserManager.get(name=user_data["username"])
         if newpwd != '':
             user.password = newpwd
         user.name= username
         user.email= email
         user.save()
         return request_success({"token": generate_jwt_token(user.name)})
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire   
@@ -231,9 +232,9 @@ def friendlist(req: HttpRequest):
     else :
         user_data = result[1]
     try:
-        user = User.get_nonanonymous(name=user_data["username"])
+        user = UserManager.get(name=user_data["username"])
         return request_success({"friendlist":user.friendlist()})
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire
@@ -247,16 +248,16 @@ def delete_friend(req:HttpRequest):
     else :
         user_data = result[1]
     try:
-        user = User.get_nonanonymous(name=user_data["username"])
+        user = UserManager.get(name=user_data["username"])
         body = json.loads(req.body.decode("utf-8"))
         username = require(
             body, "username", "string", err_msg="Missing or error type of [username]"
         )
-        user2  = User.get_nonanonymous(name=username)
-    except User.DoesNotExist:
+        user2  = UserManager.get(name=username)
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     try:
-        Friend.delete_friends(user,user2)
+        FriendManager.delete_friends(user,user2)
     except ValueError:
         request_failed(8,"Not Friend yet", status_code=401)
 
@@ -270,7 +271,7 @@ def init_tag(req:HttpRequest):
     else :
         user_data = result[1]
     try:
-        user = User.get_nonanonymous(name=user_data["username"])
+        user = UserManager.get(name=user_data["username"])
         body = json.loads(req.body.decode("utf-8"))
         tag = require(
             body, "tag", "string", err_msg="Missing or error type of [tag]"
@@ -286,12 +287,12 @@ def init_tag(req:HttpRequest):
             body, "action", "string", err_msg="Missing or error type of [action]"
         )
         try:
-            tag_users = [User.get_nonanonymous(name=user) for user in tag_users]
-        except User.DoesNotExist:
+            tag_users = [UserManager.get(name=user) for user in tag_users]
+        except ObjectDoesNotExist:
             return request_failed(5, "User not found", status_code=401)
         tag_friendship = []
         for tag_user in tag_users:
-            if not Friend.are_friends(user, tag_user):
+            if not FriendManager.are_friends(user, tag_user):
                 return request_failed(8,"Not Friend yet", status_code=401)
             tag_friendship.append(Friend.objects.get(user1=user, user2=tag_user))
         thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
@@ -305,7 +306,7 @@ def init_tag(req:HttpRequest):
             profile.tag.add(Tag.objects.get(owner=user, name=tag))
             profile.save()
         return request_success()
-    except User.DoesNotExist:
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire
@@ -318,8 +319,8 @@ def get_tag(req:HttpRequest):
     else :
         user_data = result[1]
     try:
-        user = User.get_nonanonymous(name=user_data["username"])
-    except User.DoesNotExist:
+        user = UserManager.get(name=user_data["username"])
+    except ObjectDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     tags = Tag.objects.filter(owner=user)
     result = {}

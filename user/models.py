@@ -44,24 +44,6 @@ class User(models.Model):
     def __str__(self) -> str:
         return self.name
     
-    @staticmethod
-    def get_anonymous_user():
-        try:
-            return User.objects.get(name=ANONYMOUS_USERNAME)
-        except User.DoesNotExist:
-            # 如果不存在，则创建一个匿名用户
-            return User.objects.create(name= ANONYMOUS_USERNAME, password="", created_time=utils_time.get_timestamp())
-
-    @classmethod
-    def get_nonanonymous(cls, **kwargs):
-        try:
-            user = cls.objects.get(**kwargs)
-            if user.name == ANONYMOUS_USERNAME:
-                raise cls.DoesNotExist("Anonymous user is not a valid target")
-            return user
-        except cls.DoesNotExist:
-            raise
-    
 class Friend(models.Model):
     user1 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user1')
     user2 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user2')
@@ -73,46 +55,46 @@ class Friend(models.Model):
     def __str__(self):
         return f"{self.user1.name} - {self.user2.name}"
 
-    @classmethod
-    def make_friend(cls, user_a, user_b):
-        if user_a == user_b:
-            raise ValueError("You cannot be friends with yourself.")
+    # @classmethod
+    # def make_friends(cls, user_a, user_b):
+    #     if user_a == user_b:
+    #         raise ValueError("You cannot be friends with yourself.")
         
-        # 排序确保唯一性（user1.id < user2.id）
-        user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+    #     # 排序确保唯一性（user1.id < user2.id）
+    #     user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
         
-        # 创建或返回已存在的好友关系
-        friend, created = cls.objects.get_or_create(user1=user1, user2=user2)
-        if created:
-            FriendProfile.objects.get_or_create(owner= user1, friend = user2)
-            FriendProfile.objects.get_or_create(owner= user2, friend = user1)
-        return friend, created
+    #     # 创建或返回已存在的好友关系
+    #     friend, created = cls.objects.get_or_create(user1=user1, user2=user2)
+    #     if created:
+    #         FriendProfile.objects.get_or_create(owner= user1, friend = user2)
+    #         FriendProfile.objects.get_or_create(owner= user2, friend = user1)
+    #     return friend, created
 
-    @classmethod
-    def are_friends(cls, user_a, user_b):
-        user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
-        return cls.objects.filter(user1=user1, user2=user2).exists()
+    # @classmethod
+    # def are_friends(cls, user_a, user_b):
+    #     user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+    #     return cls.objects.filter(user1=user1, user2=user2).exists()
 
-    @classmethod
-    def delete_friends(cls, user_a, user_b):
-        if not cls.are_friends(user_a, user_b):
-            raise ValueError("Users are not friends")
+    # @classmethod
+    # def delete_friends(cls, user_a, user_b):
+    #     if not cls.are_friends(user_a, user_b):
+    #         raise ValueError("Users are not friends")
         
-        # 排序确保定位到唯一Friend关系
-        user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
-        try:
-            friend = cls.objects.get(user1=user1, user2=user2)
-        except cls.DoesNotExist:
-            raise ValueError("Friend relationship does not exist")
+    #     # 排序确保定位到唯一Friend关系
+    #     user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+    #     try:
+    #         friend = cls.objects.get(user1=user1, user2=user2)
+    #     except cls.DoesNotExist:
+    #         raise ValueError("Friend relationship does not exist")
 
-        # 删除 FriendProfile 双向
-        FriendProfile.objects.filter(owner=user1, friend=user2).delete()
-        FriendProfile.objects.filter(owner=user2, friend=user1).delete()
+    #     # 删除 FriendProfile 双向
+    #     FriendProfile.objects.filter(owner=user1, friend=user2).delete()
+    #     FriendProfile.objects.filter(owner=user2, friend=user1).delete()
 
-        # 删除双方的 FriendRequest（无论谁是 sender 或 receiver）
-        Friend_request.objects.filter(sender=user1, receiver=user2).delete()
-        Friend_request.objects.filter(sender=user2, receiver=user1).delete()
-        return True
+    #     # 删除双方的 FriendRequest（无论谁是 sender 或 receiver）
+    #     Friend_request.objects.filter(sender=user1, receiver=user2).delete()
+    #     Friend_request.objects.filter(sender=user2, receiver=user1).delete()
+    #     return True
     
 class Tag(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tags")  # 让 Tag 归属于某个用户
@@ -163,57 +145,57 @@ class Friend_request(models.Model):
         ]
         unique_together =('sender','receiver')
 
-    @classmethod
-    def auto_create(cls, **kwargs):
-        try:
-            request, _ = cls.objects.get_or_create(**kwargs)
-            sender= request.sender
-            receiver= request.receiver
-            if sender.id == receiver.id:
-                raise FriendRequestError("Can't add yourself")
-            if Friend.are_friends(sender, receiver):
-                raise FriendRequestError("Request already fulfilled")
-            try:
-                request2 = cls.objects.get(sender=receiver,receiver= sender)
-                if request2.status == 'ongoing':
-                    raise FriendRequestError("Just Approve")
-            except cls.DoesNotExist:
-                fill_finally = 0
-            if request.status == "rejected":
-                request.status = "ongoing"
-                request.save()
-            return request
-        except cls.DoesNotExist:
-            raise
-    @classmethod
-    def accept(cls,**kwargs):
-        try:
-            request = Friend_request.objects.get(**kwargs)
-            sender = request.sender
-            receiver= request.receiver
-            if request.status== 'ongoing':
-                request.status =  'accepted'
-                request.save()
-                Friend.make_friend(sender, receiver)
-                return SUCCESS
-            else:
-                raise FriendRequestError("Wrong status of request")
-        except cls.DoesNotExist:
-            raise
+    # @classmethod
+    # def auto_create(cls, **kwargs):
+    #     try:
+    #         request, _ = cls.objects.get_or_create(**kwargs)
+    #         sender= request.sender
+    #         receiver= request.receiver
+    #         if sender.id == receiver.id:
+    #             raise FriendRequestError("Can't add yourself")
+    #         if FriendManager.are_friends(sender, receiver):
+    #             raise FriendRequestError("Request already fulfilled")
+    #         try:
+    #             request2 = cls.objects.get(sender=receiver,receiver= sender)
+    #             if request2.status == 'ongoing':
+    #                 raise FriendRequestError("Just Approve")
+    #         except cls.DoesNotExist:
+    #             fill_finally = 0
+    #         if request.status == "rejected":
+    #             request.status = "ongoing"
+    #             request.save()
+    #         return request
+    #     except cls.DoesNotExist:
+    #         raise
+    # @classmethod
+    # def accept(cls,**kwargs):
+    #     try:
+    #         request = Friend_request.objects.get(**kwargs)
+    #         sender = request.sender
+    #         receiver= request.receiver
+    #         if request.status== 'ongoing':
+    #             request.status =  'accepted'
+    #             request.save()
+    #             FriendManager.make_friends(sender, receiver)
+    #             return SUCCESS
+    #         else:
+    #             raise FriendRequestError("Wrong status of request")
+    #     except cls.DoesNotExist:
+    #         raise
     
-    @classmethod
-    def reject(cls,**kwargs):
-        try:
-            request = Friend_request.objects.get(**kwargs)
-            sender = request.sender
-            receiver= request.receiver
-            if request.status == 'ongoing':
-                request.status = 'rejected'
-                request.save()
-                return SUCCESS
-            else:
-                raise FriendRequestError('Wrong status of request')
-        except cls.DoesNotExist:
-            raise
+    # @classmethod
+    # def reject(cls,**kwargs):
+    #     try:
+    #         request = Friend_request.objects.get(**kwargs)
+    #         sender = request.sender
+    #         receiver= request.receiver
+    #         if request.status == 'ongoing':
+    #             request.status = 'rejected'
+    #             request.save()
+    #             return SUCCESS
+    #         else:
+    #             raise FriendRequestError('Wrong status of request')
+    #     except cls.DoesNotExist:
+    #         raise
     def __str__(self) -> str:
         return f"{self.sender} -> {self.receiver}"

@@ -10,6 +10,6 @@ xunit-reports/
 .pytest_cache
 
 .env
-my.cnf
+my.cnf 
 /config
 avatar_none

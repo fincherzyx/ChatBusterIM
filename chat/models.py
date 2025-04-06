@@ -4,6 +4,7 @@ from utils.utils_request import return_field
 from user.models import User 
 
 from utils.utils_require import MAX_CHAR_LENGTH
+from utils.utils_time import get_timestamp
 
 import uuid
 
@@ -16,7 +17,7 @@ class Chat(models.Model):
     )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     chat_type = models.CharField(max_length=10, choices=CHAT_TYPE, default='private')
-    created_time = models.DateTimeField(auto_now_add=True)
+    created_time = models.FloatField(default=utils_time.get_timestamp)
 
     def __str__(self):
         return f"{self.chat_type} - {self.id}"
@@ -35,6 +36,7 @@ class Message(models.Model):
         ('audio', 'Audio'),
         ('video', 'Video'),
         ('emoji', 'Emoji'),
+        ('undefined', 'Undefined'),
     )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sender = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -42,7 +44,7 @@ class Message(models.Model):
     content = models.TextField(blank=True, null=True)  # 文字内容
     file = models.FileField(upload_to='uploads/', blank=True, null=True)  # 图片/音频/视频文件
     msg_type = models.CharField(max_length=10, choices=MESSAGE_TYPE, default='text')
-    created_time = models.DateTimeField(utils_time.get_timestamp)
+    created_time = models.FloatField(default=utils_time.get_timestamp)
     reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL)  # 支持消息回复
     unread_users = models.ManyToManyField(User, related_name='unread_messages', blank=True)  # 未读用户
 

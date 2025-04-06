@@ -14,6 +14,7 @@ from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
 from IM_project.asgi import application
+from IM_project.safemethods import *
 import pytest
 import os
 from django.conf import settings
@@ -30,9 +31,9 @@ class UserTests(TransactionTestCase):
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
         user4 = User.objects.create(name="Ashitemaru4", password="123456", email="ash4@ash.com")
         stranger1 = User.objects.create(name="stranger1",password="123456",email = "stanger@unknown.com")
-        friend1 ,created = Friend.make_friend(user1,user2)
-        friend2 ,created = Friend.make_friend(user1,user3)
-        friend3 ,created = Friend.make_friend(user1,user4)
+        friend1 ,created = FriendManager.make_friends(user1,user2)
+        friend2 ,created = FriendManager.make_friends(user1,user3)
+        friend3 ,created = FriendManager.make_friends(user1,user4)
         tag1 = Tag.objects.create(name="tag1", owner=user1)
         FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
@@ -75,7 +76,7 @@ class UserTests(TransactionTestCase):
         token = self. generate_header("idiot")['HTTP_AUTHORIZATION'].split(' ')[1]
 
         # 使用 WebSocket 连接
-        communicator = WebsocketCommunicator(application, f"/ws/friend/?token=idiot")
+        communicator = WebsocketCommunicator(application, f"/ws/friend/?token={token}")
         connected, _ = await communicator.connect()
         assert connected
 
@@ -96,7 +97,7 @@ class UserTests(TransactionTestCase):
     @pytest.mark.django_db
     async def test_send_friend_request_user_not_exists(self):
         user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
-        user2 = await sync_to_async(User.get_anonymous_user)()
+        user2 = await sync_to_async(UserManager.get_anonymous_user)()
 
         # 创建 JWT Token
         token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
@@ -154,7 +155,7 @@ class UserTests(TransactionTestCase):
         user1 = await sync_to_async(User.objects.create)(name="testuser", password="password123", email="e@mail.com")
         user2 = await sync_to_async(User.objects.create)(name="testuser2", password="password123", email="e@mail2.com")
         await sync_to_async(Friend_request.objects.create)(sender=user1, receiver=user2,status= 'accepted')
-        await sync_to_async(Friend.make_friend)(user1,user2)
+        await sync_to_async(FriendManager.make_friends)(user1,user2)
         # 创建 JWT Token
         token = self. generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
 
@@ -397,7 +398,7 @@ class UserTests(TransactionTestCase):
         assert updated_req.status == 'accepted'
 
         # 验证好友关系已建立
-        assert await sync_to_async(Friend.are_friends)(sender, receiver)
+        assert await sync_to_async(FriendManager.are_friends)(sender, receiver)
 
         await communicator_receiver.disconnect()
         await communicator_sender.disconnect()
@@ -576,7 +577,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         self.assertTrue(res.json()["token"].count(".") == 2)
-        self.assertTrue(User.objects.filter(name="NewUser").exists())
+        self.assertTrue(UserManager.filter(name="NewUser").exists())
 
     def test_register_existing_user(self):
         data = {"username": "Ashitemaru", "password": "123456", "email":"ash@ash.com"}

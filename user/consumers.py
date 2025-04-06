@@ -1,6 +1,6 @@
 import json
 from channels.generic.websocket import AsyncWebsocketConsumer
-from user.models import *
+from IM_project.safemethods import *
 from asgiref.sync import sync_to_async
 from utils.utils_response import *
 from utils.utils_constant import SUCCESS,ANONYMOUS_USERNAME
@@ -32,10 +32,10 @@ class FriendConsumer(AsyncWebsocketConsumer):
     @sync_to_async
     def create_request(self, receiver_id):
         try:
-            receiver = User.get_nonanonymous(id=receiver_id)
-            request = Friend_request.auto_create(sender=self.user, receiver=receiver)
+            receiver = UserManager.get(id=receiver_id)
+            request = FriendManager.send_request(sender=self.user, receiver=receiver)
             return SUCCESS
-        except User.DoesNotExist:
+        except ObjectDoesNotExist:
             return [4007,"User not found"]
         except FriendRequestError as e:
             return [4008, str(e)]
@@ -77,9 +77,9 @@ class FriendConsumer(AsyncWebsocketConsumer):
     @sync_to_async
     def accept_request(self, sender_id):
         try:
-            sender= User.get_nonanonymous(id=sender_id)
-            return Friend_request.accept(sender=sender,receiver=self.user)
-        except User.DoesNotExist:
+            sender= UserManager.get(id=sender_id)
+            return FriendManager.accept_request(sender=sender,receiver=self.user)
+        except ObjectDoesNotExist:
             return [4007,"User not found"]
         except Friend_request.DoesNotExist:
             return [4004,"Friend_request not found"]
@@ -109,9 +109,9 @@ class FriendConsumer(AsyncWebsocketConsumer):
     @sync_to_async
     def reject_request(self, sender_id):
         try:
-            sender= User.get_nonanonymous(id=sender_id)
-            return Friend_request.reject(sender=sender,receiver=self.user)
-        except User.DoesNotExist:
+            sender= UserManager.get(id=sender_id)
+            return FriendManager.reject_request(sender=sender,receiver=self.user)
+        except ObjectDoesNotExist:
             return [4007,"User not found"]
         except Friend_request.DoesNotExist:
             return [4004,"Friend_request not found"]

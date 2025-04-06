@@ -3,3 +3,5 @@
 ANONYMOUS_USERNAME="Anonymous"
 SUCCESS= [2000,'success']
 USER_NOTFOUND = [4007, 'User not Found']
+class ObjectDoesNotExist(Exception):
+    pass
