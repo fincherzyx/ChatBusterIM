@@ -46,6 +46,9 @@ class FriendManager:
         if created:
             FriendProfile.objects.get_or_create(owner= user1, friend = user2)
             FriendProfile.objects.get_or_create(owner= user2, friend = user1)
+            chat, created = Chat.objects.get_or_create(name=f"{user1.name} & {user2.name}", chat_type= 'private')
+            ChatParticipant.objects.get_or_create(user=user1, chat=chat)
+            ChatParticipant.objects.get_or_create(user=user2, chat=chat)
         return friend, created
     @staticmethod
     def are_friends(user_a, user_b):
@@ -123,5 +126,16 @@ class FriendManager:
                 raise FriendRequestError('Wrong status of request')
         except Friend_request.DoesNotExist:
             raise
-
+class ChatManager:
+    @staticmethod
+    def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None):
+        # 先创建消息对象
+        message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type, reply_to=reply_to)
+        message.save()
+        UserMessageStatus.objects.create(user=sender, message=message,read_or_not = True)  # 发送者的消息状态
+        # 设定未读用户：除了 sender 以外的所有参与者
+        participants = ChatParticipant.objects.filter(chat=chat).exclude(user=sender).values_list('user', flat=True)
+        for participant in participants:
+            UserMessageStatus.objects.create(user=participant, message=message)
+        return message
     
