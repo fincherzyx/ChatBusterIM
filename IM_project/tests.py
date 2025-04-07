@@ -113,6 +113,62 @@ class UserTests(TransactionTestCase):
 
         response = await receiver.receive_json_from()
         assert response['action'] == 'message_notification'
+        assert response['message']['content'] == "Hello, this is a test message!"
+        await receiver.disconnect()
+
+        # # 5. 检查用户消息状态
+        # statuses = UserMessageStatus.objects.filter(message=message)
+        # assert statuses.count() == 2  # user1 读了，user2 未读
+        # sender_status = statuses.get(user=user1)
+        # recipient_status = statuses.get(user=user2)
+        # assert sender_status.read_or_not is True
+        # assert recipient_status.read_or_not is False
+
+        await sender.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_message_reply_success(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        message =  await sync_to_async(ChatManager.create_message)(sender=user2, chat=chat12, content="Hello, this is a test message!")
+        reply_to = message.id
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+        receiver = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await receiver.connect()
+        assert connected
+
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(chat12.id),
+            "content": "Hello, this is a reply!",
+            "reply_to": str(reply_to)
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        response = await sender.receive_json_from()
+        assert response['action'] == 'send_message'
+        # # 可选：进一步检查数据库
+        # message2 = await sync_to_async(list)(Message.objects.filter(chat=chat12, sender=user1))
+        # message2 = message2[0] if message2 else None
+        message2 = await sync_to_async(
+    lambda: Message.objects.select_related("reply_to").filter(chat=chat12, sender=user1).first()
+)()
+        assert message2 is not None
+        assert message2.content == "Hello, this is a reply!"
+        assert message2.reply_to.id == reply_to
+        message = await sync_to_async(Message.objects.get)(id=reply_to)
+        assert message.been_replied == 1
+
+        response = await receiver.receive_json_from()
+        assert response['action'] == 'message_notification'
+        assert response['message']['content'] == "Hello, this is a reply!"
         await receiver.disconnect()
 
         # # 5. 检查用户消息状态

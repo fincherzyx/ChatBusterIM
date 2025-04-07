@@ -23,17 +23,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
         action = data.get('action')
         if action == 'send_message':
             await self.send_message(data)
+        # elif action == 'set_read':
+        #     await self.set_read(data)
         # elif action == 'get_messages':
         #     await self.get_messages(data)
         else:
             await send_ws_error(self, 4004, "Action not found")
 
     @sync_to_async
-    def create_message(self, chat_id, content):
+    def create_message(self, chat_id, content, reply_to=None, file=None, msg_type='text'):
         try:
             chat = Chat.objects.get(id=chat_id)
             if ChatManager.user_in_chat(chat=chat, user=self.user):  # 确保用户在聊天中
-                message = ChatManager.create_message(sender=self.user, chat=chat, content=content)
+                message = ChatManager.create_message(sender=self.user, chat=chat, content=content, reply_to=reply_to, file=file, msg_type=msg_type)
                 return SUCCESS, message
             else:
                 return [4007, "User not in chat"], None
@@ -44,16 +46,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
         try:
             chat_id = data['chat_id']
             content = data['content']
+            msg_type = data.get('msg_type', 'text')
+            reply_to = data.get('reply_to', None)
+            file = data.get('file', None)
         except KeyError:
             await send_ws_error(self, 4004, "chat_id or content not found")
             return
         try:
-            status, message = await self.create_message(chat_id, content)
+            status, message = await self.create_message(chat_id, content, reply_to, file, msg_type)
             if status == SUCCESS:
                 await send_ws_success(self, 'send_message')
                 await self.channel_layer.group_send(f"chat_{chat_id}", {
                     'type': 'message_notification',
-                    'message': "send_success"
+                    'message': message.serialize(),
                 })
             else:
                 await send_ws_error(self, status[0], status[1])
@@ -65,4 +70,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'action': 'message_notification',
             'message': message
         }))
+
+    
 

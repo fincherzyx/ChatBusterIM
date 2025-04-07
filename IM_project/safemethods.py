@@ -138,8 +138,14 @@ class ChatManager:
     @staticmethod
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None):
         # 先创建消息对象
-        message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type, reply_to=reply_to)
+        message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type)
         message.save()
+        if reply_to is not None:
+            replied_message = Message.objects.get(id=reply_to)
+            message.reply_to = replied_message
+            message.save()
+            replied_message.been_replied += 1
+            replied_message.save()
         UserMessageStatus.objects.create(user=sender, message=message,read_or_not = True)  # 发送者的消息状态
         # 设定未读用户：除了 sender 以外的所有参与者
         participants = ChatParticipant.objects.filter(chat=chat).exclude(user=sender).values_list('user', flat=True)

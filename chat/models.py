@@ -60,6 +60,7 @@ class Message(models.Model):
     msg_type = models.CharField(max_length=10, choices=MESSAGE_TYPE, default='text')
     created_time = models.FloatField(default=utils_time.get_timestamp)
     reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL)  # 支持消息回复
+    been_replied = models.IntegerField(default=0)
     # unread_users = models.ManyToManyField(User, related_name='unread_messages', blank=True)  # 未读用户
 
     class Meta:
@@ -69,7 +70,18 @@ class Message(models.Model):
             models.Index(fields=['sender', 'chat']),
             models.Index(fields=['chat']),
         ]
-
+     
+    def serialize(self):
+        return {
+            "id": str(self.id),
+            "sender": self.sender.serialize(),
+            "chat": str(self.chat.id),
+            "content": self.content,
+            "file": self.file.url if self.file else None,
+            "msg_type": self.msg_type,
+            "created_time": self.created_time,
+            "reply_to": str(self.reply_to.id) if self.reply_to else None,
+        }
     # @classmethod
     # def create(cls, sender, chat, content=None, file=None, msg_type='text', reply_to=None):
     #     # 先创建消息对象
