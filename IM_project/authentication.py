@@ -36,5 +36,5 @@ class JWTAuthMiddleware:
     def get_user(self, username):
         try:
             return UserManager.get(name=username)
-        except ObjectDoesNotExist:
+        except UserDoesNotExist:
             return UserManager.get_anonymous_user()#!ISSUE AnonymousUser unusable!

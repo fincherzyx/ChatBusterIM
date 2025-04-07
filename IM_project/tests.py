@@ -25,7 +25,7 @@ class UserTests(TransactionTestCase):
     # Initializer
     @pytest.mark.django_db
     def setUp(self):
-        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1
+        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12
         user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
@@ -34,6 +34,7 @@ class UserTests(TransactionTestCase):
         friend1 ,created = FriendManager.make_friends(user1,user2)
         friend2 ,created = FriendManager.make_friends(user1,user3)
         friend3 ,created = FriendManager.make_friends(user1,user4)
+        chat12 = Chat.objects.get(name=f"{user1.name} & {user2.name}", chat_type='private')
         tag1 = Tag.objects.create(name="tag1", owner=user1)
         FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
@@ -66,6 +67,63 @@ class UserTests(TransactionTestCase):
                 "data": {"username": username},
             }
         return {"HTTP_AUTHORIZATION": "Bearer "+self.generate_jwt_token(username, payload, salt)}#这里没有Bearer!!!
+    @pytest.mark.asyncio
+    @pytest.mark.django_db
+    async def test_chat_connect(self):
+        token = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, f"/ws/chat/?token={token}")
+        connected, _ = await communicator.connect()
+        assert connected
+
+        # 断开连接
+        await communicator.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_message_success(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+        receiver = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await receiver.connect()
+        assert connected
+
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(chat12.id),
+            "content": "Hello, this is a test message!"
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        response = await sender.receive_json_from()
+        assert response['action'] == 'send_message'
+        # # 可选：进一步检查数据库
+        message = await sync_to_async(list)(Message.objects.filter(chat=chat12, sender=user1))
+        message = message[0] if message else None
+        assert message is not None
+        assert message.content == "Hello, this is a test message!"
+
+        response = await receiver.receive_json_from()
+        assert response['action'] == 'message_notification'
+        await receiver.disconnect()
+
+        # # 5. 检查用户消息状态
+        # statuses = UserMessageStatus.objects.filter(message=message)
+        # assert statuses.count() == 2  # user1 读了，user2 未读
+        # sender_status = statuses.get(user=user1)
+        # recipient_status = statuses.get(user=user2)
+        # assert sender_status.read_or_not is True
+        # assert recipient_status.read_or_not is False
+
+        await sender.disconnect()
     @pytest.mark.asyncio
     @pytest.mark.django_db
     async def test_send_friend_request_illegal_auth(self):
@@ -399,7 +457,8 @@ class UserTests(TransactionTestCase):
 
         # 验证好友关系已建立
         assert await sync_to_async(FriendManager.are_friends)(sender, receiver)
-
+        _, created = await sync_to_async(Chat.objects.get_or_create)(name=f"{sender.name} & {receiver.name}", chat_type='private')
+        assert created == False
         await communicator_receiver.disconnect()
         await communicator_sender.disconnect()
 

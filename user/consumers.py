@@ -35,7 +35,7 @@ class FriendConsumer(AsyncWebsocketConsumer):
             receiver = UserManager.get(id=receiver_id)
             request = FriendManager.send_request(sender=self.user, receiver=receiver)
             return SUCCESS
-        except ObjectDoesNotExist:
+        except UserDoesNotExist:
             return [4007,"User not found"]
         except FriendRequestError as e:
             return [4008, str(e)]
@@ -79,7 +79,7 @@ class FriendConsumer(AsyncWebsocketConsumer):
         try:
             sender= UserManager.get(id=sender_id)
             return FriendManager.accept_request(sender=sender,receiver=self.user)
-        except ObjectDoesNotExist:
+        except UserDoesNotExist:
             return [4007,"User not found"]
         except Friend_request.DoesNotExist:
             return [4004,"Friend_request not found"]
@@ -111,7 +111,7 @@ class FriendConsumer(AsyncWebsocketConsumer):
         try:
             sender= UserManager.get(id=sender_id)
             return FriendManager.reject_request(sender=sender,receiver=self.user)
-        except ObjectDoesNotExist:
+        except UserDoesNotExist:
             return [4007,"User not found"]
         except Friend_request.DoesNotExist:
             return [4004,"Friend_request not found"]

@@ -98,7 +98,7 @@ def login(req: HttpRequest):
             return request_success({"token": generate_jwt_token(username)})
         else:
             return request_failed(2, "Wrong password", status_code=401)
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     # TODO End: [Student] Finish the login function according to the comments above
 
@@ -124,7 +124,7 @@ def info(req: HttpRequest):
     try:
         auth_username= user_data["username"]
         temporary_user = UserManager.get(name=auth_username)
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(7, "Auth failed", status_code=401)
     body = json.loads(req.body.decode("utf-8"))
 
@@ -136,7 +136,7 @@ def info(req: HttpRequest):
     try:
         user = UserManager.get(name=username)
         return request_success({"User":user.serialize()})
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire
@@ -152,7 +152,7 @@ def search(req: HttpRequest):
     try:
         auth_username= user_data["username"]
         temporary_user = UserManager.get(name=auth_username)
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(7, "Auth failed", status_code=401)
     body = json.loads(req.body.decode("utf-8"))
 
@@ -166,7 +166,7 @@ def search(req: HttpRequest):
         return request_success({"User":[
             user.serialize() for user in users
         ]})
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
 
 @CheckRequire
@@ -188,7 +188,7 @@ def verify(req: HttpRequest):
         ):
             return request_failed(2, "Wrong password", status_code=401)
         return request_success({"isVerified": True})
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
 @CheckRequire  
 def account(req: HttpRequest):
@@ -218,7 +218,7 @@ def account(req: HttpRequest):
         user.email= email
         user.save()
         return request_success({"token": generate_jwt_token(user.name)})
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire   
@@ -234,7 +234,7 @@ def friendlist(req: HttpRequest):
     try:
         user = UserManager.get(name=user_data["username"])
         return request_success({"friendlist":user.friendlist()})
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire
@@ -254,7 +254,7 @@ def delete_friend(req:HttpRequest):
             body, "username", "string", err_msg="Missing or error type of [username]"
         )
         user2  = UserManager.get(name=username)
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     try:
         FriendManager.delete_friends(user,user2)
@@ -288,7 +288,7 @@ def init_tag(req:HttpRequest):
         )
         try:
             tag_users = [UserManager.get(name=user) for user in tag_users]
-        except ObjectDoesNotExist:
+        except UserDoesNotExist:
             return request_failed(5, "User not found", status_code=401)
         tag_friendship = []
         for tag_user in tag_users:
@@ -306,7 +306,7 @@ def init_tag(req:HttpRequest):
             profile.tag.add(Tag.objects.get(owner=user, name=tag))
             profile.save()
         return request_success()
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     
 @CheckRequire
@@ -320,7 +320,7 @@ def get_tag(req:HttpRequest):
         user_data = result[1]
     try:
         user = UserManager.get(name=user_data["username"])
-    except ObjectDoesNotExist:
+    except UserDoesNotExist:
         return request_failed(5, "User not found", status_code=401)
     tags = Tag.objects.filter(owner=user)
     result = {}

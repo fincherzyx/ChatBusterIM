@@ -10,10 +10,10 @@ class UserManager:
         try:
             user = User.objects.get(**kwargs)
             if user.name == ANONYMOUS_USERNAME:
-                raise ObjectDoesNotExist
+                raise UserDoesNotExist
             return user
         except User.DoesNotExist:
-            raise ObjectDoesNotExist
+            raise UserDoesNotExist
     @staticmethod
     def filter(**kwargs):
         return User.objects.filter(**kwargs).exclude(name=ANONYMOUS_USERNAME)
@@ -23,7 +23,7 @@ class UserManager:
             user = User.objects.create(**kwargs)
             return user
         else:
-            raise ObjectDoesNotExist
+            raise UserDoesNotExist
     @staticmethod
     def get_anonymous_user():
         try:
@@ -33,6 +33,7 @@ class UserManager:
             return User.objects.create(name= ANONYMOUS_USERNAME, password="")
 
 class FriendManager:
+
     @staticmethod
     def make_friends(user_a, user_b):
         if user_a == user_b:
@@ -128,6 +129,13 @@ class FriendManager:
             raise
 class ChatManager:
     @staticmethod
+    def user_in_chat(user, chat):
+        try:
+            _ = ChatParticipant.objects.get(user=user, chat=chat)
+            return True
+        except ChatParticipant.DoesNotExist:
+            return False
+    @staticmethod
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None):
         # 先创建消息对象
         message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type, reply_to=reply_to)
@@ -136,6 +144,7 @@ class ChatManager:
         # 设定未读用户：除了 sender 以外的所有参与者
         participants = ChatParticipant.objects.filter(chat=chat).exclude(user=sender).values_list('user', flat=True)
         for participant in participants:
-            UserMessageStatus.objects.create(user=participant, message=message)
+            user = User.objects.get(id=participant)
+            UserMessageStatus.objects.create(user=user, message=message)
         return message
     
