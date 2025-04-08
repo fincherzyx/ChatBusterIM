@@ -13,7 +13,7 @@ class User(models.Model):
     id = models.BigAutoField(primary_key=True)
     name = models.CharField(max_length=MAX_CHAR_LENGTH, unique=True)
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
-    created_time = models.FloatField(default=utils_time.get_timestamp)
+    created_time = models.FloatField(default=utils_time.get_timestamp())
     email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
     avatar = models.ImageField(upload_to='avatar/', default='avatar/default.png')
     # id, BigAutoField, primary_key=True

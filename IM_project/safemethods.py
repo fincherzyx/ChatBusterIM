@@ -2,6 +2,7 @@ from user.models import *
 from chat.models import *
 from utils.utils_constant import *
 from utils.utils_response import FriendRequestError
+from utils.utils_time import get_timestamp
 from functools import wraps
 
 class UserManager:
@@ -158,3 +159,27 @@ class ChatManager:
         user_settings = UserMessageStatus.objects.get(user=user, message= message)
         user_settings.visible_or_not = False
         user_settings.save()
+    @staticmethod
+    def filter_message(user, chat, time_start, time_end=get_timestamp()):
+        messages = Message.objects.filter(
+            chat=chat, created_time__gte=time_start, created_time__lte=time_end).order_by('created_time')
+        data=[]
+        for message in messages:
+            try:
+                user_settings = UserMessageStatus.objects.get(user=user, message=message)
+                if user_settings.visible_or_not == False:
+                    continue
+            except UserMessageStatus.DoesNotExist:
+                continue
+            data.append(message.serialize())
+        return data
+    @staticmethod
+    def set_chatstatus(user, chat, mute = None, pinned = None, nickname = None):
+        status = ChatParticipant.objects.get(user=user, chat=chat)
+        if mute is not None:
+            status.mute = mute
+        if pinned is not None:
+            status.pinned = pinned
+        if nickname is not None:
+            status.nickname = nickname
+        status.save()

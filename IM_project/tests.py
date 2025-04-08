@@ -853,3 +853,35 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/msg/delete", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
+        profile1 = UserMessageStatus.objects.get(user=user1, message=msg131)
+        profile2 = UserMessageStatus.objects.get(user=user3, message=msg131)
+        self.assertEqual(profile1.visible_or_not, True)
+        self.assertEqual(profile2.visible_or_not, False)
+
+    def test_filter_message_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"time_start":msg131.created_time-1, 
+                "time_end":msg131.created_time+1}
+        res = self.client.post("/msg/filter", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(len(res.json()["data"]), 1)
+        self.assertEqual(res.json()["data"][0]["content"], "msg131")
+    
+    def test_set_chat_mute_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"mute":True}
+        res = self.client.post("/chat/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        chatstatus = ChatParticipant.objects.get(user = user3, chat = chat13)
+        self.assertEqual(chatstatus.mute, True)
+    
+    def test_set_chat_pinned_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"pinned":True}
+        res = self.client.post("/chat/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        chatstatus = ChatParticipant.objects.get(user = user3, chat = chat13)
+        self.assertEqual(chatstatus.pinned, True)

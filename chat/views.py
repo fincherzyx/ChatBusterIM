@@ -49,3 +49,77 @@ def delete_message(req: HttpRequest):
     ChatManager.delete_message(user=user, message=message)
     return request_success()
     
+@CheckRequire
+def filter_message(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
+    )
+    time_start = require(
+        body, "time_start", "float", err_msg= "Missing or error type of [time_start]"
+    )
+    time_end = require(
+        body, "time_end", "float", err_msg= "Missing or error type of [time_end]"
+    )
+    try:
+
+        user = UserManager.get(name=username)
+        chat = Chat.objects.get(id= chat_id)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    try:
+        data = ChatManager.filter_message(user=user, chat=chat, time_start=time_start, time_end=time_end)
+    except:
+        return request_failed(12, "Message not available for user", status_code=401)
+    return request_success({"data":data})
+
+@CheckRequire
+def set_chat(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
+    )
+    mute = body.get("mute", None)
+    pinned = body.get("pinned", None)
+    nickname = body.get("nickname", None)
+    
+    try:
+        user = UserManager.get(name=username)
+        chat = Chat.objects.get(id= chat_id)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    
+    try:
+        ChatManager.set_chatstatus(user=user, chat=chat, mute=mute, pinned=pinned, nickname=nickname)
+    except:
+        return request_failed(12, "Message not available for user", status_code=401)
+    
+    return request_success()

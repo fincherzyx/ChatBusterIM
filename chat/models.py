@@ -18,7 +18,7 @@ class Chat(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=MAX_CHAR_LENGTH, blank=True, null=True)  # 群聊名称
     chat_type = models.CharField(max_length=10, choices=CHAT_TYPE, default='private')
-    created_time = models.FloatField(default=utils_time.get_timestamp)
+    created_time = models.FloatField(default=utils_time.get_timestamp())
 
     def __str__(self):
         return f"{self.chat_type} - {self.id}"
