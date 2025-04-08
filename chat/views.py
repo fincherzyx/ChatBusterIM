@@ -123,3 +123,71 @@ def set_chat(req: HttpRequest):
         return request_failed(12, "Message not available for user", status_code=401)
     
     return request_success()
+
+@CheckRequire
+def create_group(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+
+    ownername = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    name = require(
+        body, "name", "string", err_msg= "Missing or error type of [name]"
+    )
+    usernamelist = require(
+        body, "userlist", "list", err_msg= "Missing or error type of [userlist]"
+    )
+    userlist=[]
+    for username in usernamelist:
+        try:
+            user = UserManager.get(name=username)
+            userlist.append(user)
+        except:
+            return request_failed(4, "User not found", status_code=401)
+    try:
+        user = UserManager.get(name=ownername)
+        chat = ChatManager.create_group(owner=user, name=name, userlist=userlist)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    return request_success({"chat_id":chat.id})
+
+@CheckRequire
+def get_group_info(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [name]"
+    )
+    try:
+        user = UserManager.get(name=username)
+        chat = Chat.objects.get(id= chat_id)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    try:
+        data = ChatManager.get_group_info(user=user,chat=chat)
+    except:
+        return request_failed(14, "Not Available", status_code=401)
+    return request_success(data)
+

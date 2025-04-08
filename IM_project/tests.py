@@ -25,7 +25,7 @@ class UserTests(TransactionTestCase):
     # Initializer
     @pytest.mark.django_db
     def setUp(self):
-        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131
+        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131,group1
         user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
@@ -38,6 +38,7 @@ class UserTests(TransactionTestCase):
         chat13 = Chat.objects.get(name = f"{user1.name} & {user3.name}", chat_type='private')
         msg131 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg131")
         tag1 = Tag.objects.create(name="tag1", owner=user1)
+        group1 = ChatManager.create_group(name="group1", owner=user1, userlist=[user3,user4])
         FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
@@ -885,3 +886,23 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         chatstatus = ChatParticipant.objects.get(user = user3, chat = chat13)
         self.assertEqual(chatstatus.pinned, True)
+
+    def test_create_chat_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","name":"test_chat", "userlist":["Ashitemaru2","Ashitemaru3"]}
+        res = self.client.post("/group/create", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        chat = Chat.objects.get(name="test_chat")
+        self.assertEqual(chat.chat_type, "group")
+        self.assertEqual(chat.group_info.owner.name, "Ashitemaru")
+
+    def test_get_chat_info(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id)}
+        res = self.client.post("/group/info", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.json()["name"], "group1")
+        self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
+    

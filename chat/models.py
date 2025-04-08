@@ -115,8 +115,17 @@ class GroupInfo(models.Model):
     owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='owned_groups')
     description = models.TextField(blank=True, null=True)
 
+    def serialize(self):
+        return {
+            "chat_id": str(self.chat.id),
+            "name": self.name,
+            "owner": self.owner.serialize(),
+            "description": self.description,
+        }
+
     def __str__(self):
         return self.name
+
 
 
 # # 用户的会话管理：置顶、免打扰、未读计数

@@ -184,7 +184,7 @@ class ChatManager:
             status.nickname = nickname
         status.save()
     @staticmethod
-    def creat_group(owner, name, userlist=[], description=None):
+    def create_group(owner, name, userlist=[], description=None):
         for user in userlist:
             if not FriendManager.are_friends(owner, user):
                 raise ValueError("User not friend")
@@ -193,5 +193,20 @@ class ChatManager:
         if description is not None:
             info.description = description
             info.save()
+        ChatParticipant.objects.create(user=owner, chat=chat)
         for user in userlist:
             ChatParticipant.objects.create(user=user, chat=chat)
+        return chat
+
+    @staticmethod
+    def get_group_info(user, chat):
+        participate = ChatParticipant.objects.filter(user=user, chat=chat)
+        if not participate.exists():
+            raise ValueError("User not in chat")
+        if chat.chat_type != 'group':
+            raise ValueError("Chat is not a group")
+        try:
+            group_info = GroupInfo.objects.get(chat=chat)
+            return group_info.serialize()
+        except GroupInfo.DoesNotExist:
+            raise ValueError("Group info does not exist")
