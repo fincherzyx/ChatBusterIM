@@ -340,7 +340,7 @@ class UserTests(TransactionTestCase):
         # 发送好友请求
         await communicator.send_json_to({
             "action": "send_friend_request",
-            "receiver_id": user1.id  # 发送到 user2
+            "receiver_id": user1.id  
         })
 
         # 接收响应

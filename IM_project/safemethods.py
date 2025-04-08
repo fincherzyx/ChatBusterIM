@@ -183,3 +183,15 @@ class ChatManager:
         if nickname is not None:
             status.nickname = nickname
         status.save()
+    @staticmethod
+    def creat_group(owner, name, userlist=[], description=None):
+        for user in userlist:
+            if not FriendManager.are_friends(owner, user):
+                raise ValueError("User not friend")
+        chat = Chat.objects.create(name=name, chat_type='group')
+        info = GroupInfo.objects.create(chat=chat, name=name, owner=owner)
+        if description is not None:
+            info.description = description
+            info.save()
+        for user in userlist:
+            ChatParticipant.objects.create(user=user, chat=chat)
