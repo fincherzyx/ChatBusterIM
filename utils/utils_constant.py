@@ -7,3 +7,5 @@ class UserDoesNotExist(Exception):
     pass
 class UserNotInChat(Exception):
     pass
+class UsersNotFriends(Exception):
+    pass

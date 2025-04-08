@@ -3,7 +3,7 @@ import chat.views as views
 
 urlpatterns=[
     path("msg/delete", views.delete_message),
-    path("msg/filter", views.filter_message),
+    path("msg/select", views.select_message),
     path("chat/set", views.set_chat),
     path("group/create", views.create_group),
     path("group/info", views.get_group_info),

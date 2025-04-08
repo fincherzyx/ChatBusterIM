@@ -34,7 +34,6 @@ class UserManager:
             return User.objects.create(name= ANONYMOUS_USERNAME, password="")
 
 class FriendManager:
-
     @staticmethod
     def make_friends(user_a, user_b):
         if user_a == user_b:
@@ -118,8 +117,6 @@ class FriendManager:
     def reject_request(**kwargs):
         try:
             request = Friend_request.objects.get(**kwargs)
-            sender = request.sender
-            receiver= request.receiver
             if request.status == 'ongoing':
                 request.status = 'rejected'
                 request.save()
@@ -160,9 +157,8 @@ class ChatManager:
         user_settings.visible_or_not = False
         user_settings.save()
     @staticmethod
-    def filter_message(user, chat, time_start, time_end=get_timestamp()):
-        messages = Message.objects.filter(
-            chat=chat, created_time__gte=time_start, created_time__lte=time_end).order_by('created_time')
+    def filter_message_for_user(user, order_by = None,**kwargs):
+        messages = Message.objects.filter(**kwargs).order_by(order_by) if order_by else Message.objects.filter(**kwargs)
         data=[]
         for message in messages:
             try:
@@ -210,3 +206,24 @@ class ChatManager:
             return group_info.serialize()
         except GroupInfo.DoesNotExist:
             raise ValueError("Group info does not exist")
+        
+    @staticmethod
+    def load_chat_context(chat, time, direction= "upwards"):
+        if direction == "upwards":
+            messages = Message.objects.filter(chat=chat, created_time__lt=time).order_by('-created_time')[:10]
+            data = [message.serialize() for message in messages]
+            data.reverse()
+        elif direction == "downwards":
+            messages = Message.objects.filter(chat=chat, created_time__gt=time).order_by('created_time')[:10]
+            data = [message.serialize() for message in messages]
+        elif direction == "both": #lte则会包含当前消息msg
+            messages_up = Message.objects.filter(chat=chat, created_time__lte=time).order_by('-created_time')[:10]
+            messages_down = Message.objects.filter(chat=chat, created_time__gt=time).order_by('created_time')[:10]
+            data = [message.serialize() for message in messages_up]
+            data.reverse()
+            data += [message.serialize() for message in messages_down]
+            data.sort(key=lambda x: x['created_time']) #防止奇怪的排序错误
+        else:
+            raise ValueError("Invalid direction")
+        return data
+    

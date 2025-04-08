@@ -50,7 +50,7 @@ def delete_message(req: HttpRequest):
     return request_success()
     
 @CheckRequire
-def filter_message(req: HttpRequest):
+def select_message(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
 
@@ -76,13 +76,12 @@ def filter_message(req: HttpRequest):
         body, "time_end", "float", err_msg= "Missing or error type of [time_end]"
     )
     try:
-
         user = UserManager.get(name=username)
         chat = Chat.objects.get(id= chat_id)
     except:
         return request_failed(4, "Chat or User not found", status_code=401)
     try:
-        data = ChatManager.filter_message(user=user, chat=chat, time_start=time_start, time_end=time_end)
+        data = ChatManager.filter_message_for_user(user, chat=chat, created_time__gte=time_start, created_time__lte=time_end, order_by='created_time')
     except:
         return request_failed(12, "Message not available for user", status_code=401)
     return request_success({"data":data})

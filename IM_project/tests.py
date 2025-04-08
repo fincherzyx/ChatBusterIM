@@ -859,11 +859,11 @@ class UserTests(TransactionTestCase):
         self.assertEqual(profile1.visible_or_not, True)
         self.assertEqual(profile2.visible_or_not, False)
 
-    def test_filter_message_success(self):
+    def test_select_message_success(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"time_start":msg131.created_time-1, 
                 "time_end":msg131.created_time+1}
-        res = self.client.post("/msg/filter", content_type="application/json", **headers, data=json.dumps(data))
+        res = self.client.post("/msg/select", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(len(res.json()["data"]), 1)
