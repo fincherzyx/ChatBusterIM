@@ -26,8 +26,8 @@ class Chat(models.Model):
 class ChatParticipant(models.Model):
     chat = models.ForeignKey(Chat, on_delete=models.CASCADE, db_index=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, db_index=True)
-    joined_at = models.DateTimeField(auto_now_add=True)
-    is_admin = models.BooleanField(default=False)   # 未来加群管理
+    joined_at = models.FloatField(get_timestamp())
+    is_admin = models.BooleanField(default=False)   
     nickname = models.CharField(max_length=50, blank=True)  # 群内备注
     pinned = models.BooleanField(default=False)           # 置顶
     mute = models.BooleanField(default=False)             # 消息免打扰
@@ -50,7 +50,7 @@ class Message(models.Model):
         ('audio', 'Audio'),
         ('video', 'Video'),
         ('emoji', 'Emoji'),
-        ('undefined', 'Undefined'),
+        ('notice', 'Notice'),
     )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sender = models.ForeignKey(User, on_delete=models.CASCADE)

@@ -2,6 +2,7 @@ import random
 from wsgiref import headers
 from django.test import TestCase, Client, TransactionTestCase
 from user.models import *
+from chat.models import *
 import datetime
 import hashlib
 import hmac
@@ -25,7 +26,7 @@ class UserTests(TransactionTestCase):
     # Initializer
     @pytest.mark.django_db
     def setUp(self):
-        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131,group1
+        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131,group1, msg132,msg133,msg134,msg135,groupinfo1
         user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
@@ -37,8 +38,14 @@ class UserTests(TransactionTestCase):
         chat12 = Chat.objects.get(name=f"{user1.name} & {user2.name}", chat_type='private')
         chat13 = Chat.objects.get(name = f"{user1.name} & {user3.name}", chat_type='private')
         msg131 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg131")
+        time0=msg131.created_time
+        msg132 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg132",created_time = time0+1)
+        msg133 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg133",created_time= time0+2)
+        msg134 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg134",created_time= time0+3)
+        msg135 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg135",created_time= time0+4)
         tag1 = Tag.objects.create(name="tag1", owner=user1)
         group1 = ChatManager.create_group(name="group1", owner=user1, userlist=[user3,user4])
+        groupinfo1 = GroupInfo.objects.get(chat=group1)
         FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
     def generate_jwt_token(self, username: str, payload: dict, salt: str):
@@ -866,7 +873,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/msg/select", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
-        self.assertEqual(len(res.json()["data"]), 1)
+        self.assertEqual(len(res.json()["data"]), 2)
         self.assertEqual(res.json()["data"][0]["content"], "msg131")
     
     def test_set_chat_mute_success(self):
@@ -906,3 +913,39 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["name"], "group1")
         self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
     
+    def test_chat_load_upwards_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"time": str(msg134.created_time),"direction":"upwards"}
+        res = self.client.post("/chat/load", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(len(res.json()["data"]), 3)
+        self.assertEqual(res.json()["data"][0]["content"], "msg131")
+    
+    def test_chat_load_downwards_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"time": str(msg132.created_time),"direction":"downwards"}
+        res = self.client.post("/chat/load", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(len(res.json()["data"]), 3)
+        self.assertEqual(res.json()["data"][0]["content"], "msg133")
+
+    def test_chat_load_both_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(chat13.id),"time": str(msg132.created_time),"direction":"both"}
+        res = self.client.post("/chat/load", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(len(res.json()["data"]), 5)
+        self.assertEqual(res.json()["data"][0]["content"], "msg131")
+
+    def test_group_owner_handover(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id),"new_ownername":"Ashitemaru3"}
+        res = self.client.post("/group/handover", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.status_code, 200)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        self.assertEqual(group1.group_info.owner.name, "Ashitemaru3")

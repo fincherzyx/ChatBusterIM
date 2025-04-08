@@ -122,6 +122,43 @@ def set_chat(req: HttpRequest):
         return request_failed(12, "Message not available for user", status_code=401)
     
     return request_success()
+@CheckRequire
+def load_message(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
+    )
+    direction = require(
+        body, "direction", "string", err_msg= "Missing or error type of [direction]"
+    )
+    time_bound = require(
+        body, "time", "float", err_msg= "Missing or error type of [time_bound]"
+    )
+    try:
+        user = UserManager.get(name=username)
+        chat = Chat.objects.get(id= chat_id)
+        if not ChatManager.user_in_chat(user=user, chat=chat):
+            return request_failed(12, "User not in chat", status_code=401)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    try:
+        data = ChatManager.load_chat_context(chat=chat, time=time_bound, direction=direction)
+    except:
+        return request_failed(12, "Message not available for user", status_code=401)
+    return request_success({"data":data})
 
 @CheckRequire
 def create_group(req: HttpRequest):
@@ -189,4 +226,37 @@ def get_group_info(req:HttpRequest):
     except:
         return request_failed(14, "Not Available", status_code=401)
     return request_success(data)
+@CheckRequire
+def group_owner_handover(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [name]"
+    )
+    new_ownername = require(
+        body, "new_ownername", "string", err_msg= "Missing or error type of [new_ownername]"
+    )
+    try:
+        user = UserManager.get(name=username)
+        chat = Chat.objects.get(id= chat_id)
+        new_owner = UserManager.get(name=new_ownername)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    try:
+        ChatManager.group_owner_handover(user=user,chat=chat,new_owner=new_owner)
+    except:
+        return request_failed(14, "Not Available", status_code=401)
+    return request_success()
 

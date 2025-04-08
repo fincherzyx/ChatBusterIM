@@ -134,9 +134,12 @@ class ChatManager:
         except ChatParticipant.DoesNotExist:
             return False
     @staticmethod
-    def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None):
+    def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None,created_time=None):
         # 先创建消息对象
-        message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type)
+        if created_time:
+            message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type,created_time=created_time)
+        else :
+            message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type)
         message.save()
         if reply_to is not None:
             replied_message = Message.objects.get(id=reply_to)
@@ -189,7 +192,7 @@ class ChatManager:
         if description is not None:
             info.description = description
             info.save()
-        ChatParticipant.objects.create(user=owner, chat=chat)
+        ChatParticipant.objects.create(user=owner, chat=chat, is_admin=True)
         for user in userlist:
             ChatParticipant.objects.create(user=user, chat=chat)
         return chat
@@ -226,4 +229,18 @@ class ChatManager:
         else:
             raise ValueError("Invalid direction")
         return data
+    @staticmethod
+    def group_owner_handover(user, chat, new_owner):
+        if chat.chat_type != 'group':
+            raise ValueError("Chat is not a group")
+        if not ChatManager.user_in_chat(user, chat):
+            raise ValueError("User not in chat")
+        if not ChatManager.user_in_chat(new_owner, chat):
+            raise ValueError("New owner not in chat")
+        group_info = GroupInfo.objects.get(chat=chat)
+        if user.name != group_info.owner.name:
+            raise ValueError("User is not the owner")
+        group_info.owner = new_owner
+        group_info.save()
+        return 
     
