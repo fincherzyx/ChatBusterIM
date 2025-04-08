@@ -22,7 +22,7 @@ from django.urls import re_path
 
 urlpatterns = [
     path('', include("user.urls")),  
-    # path('', include("chat.urls")),
+    path('', include("chat.urls")),
 ]
 
 if settings.DEBUG:  # 只有 DEBUG=True 时才提供 media 目录的访问

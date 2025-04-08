@@ -80,3 +80,14 @@ def check_jwt_token(token: str) -> Optional[dict]:
     
     return payload["data"]
 
+def user_jwt(req):
+    
+    token = req.headers.get("Authorization")
+    if not token:
+        return [3, "Token not found", 401]
+
+    # Check the token
+    user_data = check_jwt_token(token[7:])
+    if user_data is None:
+        return [4, "Token invalid", 401]
+    return [0,user_data]

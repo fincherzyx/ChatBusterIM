@@ -16,19 +16,7 @@ from utils.utils_request import (
 )
 from utils.utils_require import MAX_CHAR_LENGTH, CheckRequire, require
 from utils.utils_time import get_timestamp
-from utils.utils_jwt import generate_jwt_token, check_jwt_token
-@CheckRequire
-def user_jwt(req):
-    
-    token = req.headers.get("Authorization")
-    if not token:
-        return [3, "Token not found", 401]
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return [4, "Token invalid", 401]
-    return [0,user_data]
+from utils.utils_jwt import generate_jwt_token, check_jwt_token, user_jwt
 
 @CheckRequire
 def startup(req: HttpRequest):

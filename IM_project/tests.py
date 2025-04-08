@@ -25,7 +25,7 @@ class UserTests(TransactionTestCase):
     # Initializer
     @pytest.mark.django_db
     def setUp(self):
-        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12
+        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131
         user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
@@ -35,6 +35,8 @@ class UserTests(TransactionTestCase):
         friend2 ,created = FriendManager.make_friends(user1,user3)
         friend3 ,created = FriendManager.make_friends(user1,user4)
         chat12 = Chat.objects.get(name=f"{user1.name} & {user2.name}", chat_type='private')
+        chat13 = Chat.objects.get(name = f"{user1.name} & {user3.name}", chat_type='private')
+        msg131 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg131")
         tag1 = Tag.objects.create(name="tag1", owner=user1)
         FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
@@ -844,3 +846,10 @@ class UserTests(TransactionTestCase):
         )
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["code"], 10)
+
+    def test_delete_message_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","message_id": str(msg131.id)}
+        res = self.client.post("/msg/delete", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)

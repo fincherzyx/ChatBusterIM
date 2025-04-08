@@ -153,4 +153,8 @@ class ChatManager:
             user = User.objects.get(id=participant)
             UserMessageStatus.objects.create(user=user, message=message)
         return message
-    
+    @staticmethod
+    def delete_message(user, message):
+        user_settings = UserMessageStatus.objects.get(user=user, message= message)
+        user_settings.visible_or_not = False
+        user_settings.save()

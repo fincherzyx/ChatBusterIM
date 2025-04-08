@@ -1,0 +1,51 @@
+import json
+import re
+import django
+from django.contrib.auth import logout as django_logout
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.core.files.storage import default_storage
+
+from IM_project.settings import MEDIA_ROOT, AVATAR_ROOT
+from IM_project.safemethods import *
+from user.models import User, Friend, Tag, FriendProfile
+from utils.utils_request import (
+    BAD_METHOD,
+    request_failed,
+    request_success,
+    return_field,
+)
+from utils.utils_require import MAX_CHAR_LENGTH, CheckRequire, require
+from utils.utils_time import get_timestamp
+from utils.utils_jwt import generate_jwt_token, check_jwt_token,user_jwt
+
+@CheckRequire
+def delete_message(req: HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    message_id = require(
+        body, "message_id", "string", err_msg= "Missing or error type of [message_id]"
+    )
+    
+    user = UserManager.get(name=username)
+    message = Message.objects.get(id= message_id)
+    try:
+        chat = message.chat
+        ChatParticipant.objects.get(user=user, chat = chat)
+    except:
+        return request_failed(12, "Message not available for user", status_code=401)
+    ChatManager.delete_message(user=user, message=message)
+    return request_success()
+    
