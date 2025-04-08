@@ -192,7 +192,7 @@ class ChatManager:
         if description is not None:
             info.description = description
             info.save()
-        ChatParticipant.objects.create(user=owner, chat=chat, is_admin=True)
+        ChatParticipant.objects.create(user=owner, chat=chat, is_admin=OWNER)
         for user in userlist:
             ChatParticipant.objects.create(user=user, chat=chat)
         return chat
@@ -206,10 +206,12 @@ class ChatManager:
             raise ValueError("Chat is not a group")
         try:
             group_info = GroupInfo.objects.get(chat=chat)
-            return group_info.serialize()
+            data=group_info.serialize()
         except GroupInfo.DoesNotExist:
             raise ValueError("Group info does not exist")
-        
+        participants = ChatParticipant.objects.filter(chat=chat)
+        data['participants'] = [participant.user.serialize() for participant in participants]
+        return data
     @staticmethod
     def load_chat_context(chat, time, direction= "upwards"):
         if direction == "upwards":
@@ -238,9 +240,27 @@ class ChatManager:
         if not ChatManager.user_in_chat(new_owner, chat):
             raise ValueError("New owner not in chat")
         group_info = GroupInfo.objects.get(chat=chat)
+        user1_settings = ChatParticipant.objects.get(user=user, chat=chat)
+        user2_settings = ChatParticipant.objects.get(user=new_owner, chat=chat)
+        user1_settings.is_admin = ADMIN
+        user2_settings.is_admin = OWNER
+        user1_settings.save()
+        user2_settings.save()
         if user.name != group_info.owner.name:
             raise ValueError("User is not the owner")
         group_info.owner = new_owner
         group_info.save()
         return 
+    @staticmethod
+    def group_quit(user, chat):
+        if chat.chat_type != 'group':
+            raise ValueError("Chat is not a group")
+        if not ChatManager.user_in_chat(user, chat):
+            raise ValueError("User not in chat")
+        group_info = GroupInfo.objects.get(chat=chat)
+        if user.name == group_info.owner.name:
+            raise ValueError("Owner cannot quit group")
+        ChatParticipant.objects.get(user=user, chat=chat).delete()
+        return
+
     

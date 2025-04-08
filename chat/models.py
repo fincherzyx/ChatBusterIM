@@ -5,6 +5,7 @@ from user.models import User
 
 from utils.utils_require import MAX_CHAR_LENGTH
 from utils.utils_time import get_timestamp
+from utils.utils_constant import *
 
 import uuid
 
@@ -24,10 +25,14 @@ class Chat(models.Model):
         return f"{self.chat_type} - {self.id}"
 
 class ChatParticipant(models.Model):
+    class AdminLevel(models.IntegerChoices):
+        MEMBER = 0, 'Member'
+        ADMIN = 1, 'Admin'
+        OWNER = 2, 'Owner'
     chat = models.ForeignKey(Chat, on_delete=models.CASCADE, db_index=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, db_index=True)
-    joined_at = models.FloatField(get_timestamp())
-    is_admin = models.BooleanField(default=False)   
+    joined_at = models.FloatField(default=utils_time.get_timestamp())  # 加入时间
+    is_admin = models.IntegerField(choices = AdminLevel.choices, default=MEMBER)  # 是否管理员
     nickname = models.CharField(max_length=50, blank=True)  # 群内备注
     pinned = models.BooleanField(default=False)           # 置顶
     mute = models.BooleanField(default=False)             # 消息免打扰

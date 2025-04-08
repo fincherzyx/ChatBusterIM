@@ -904,7 +904,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(chat.chat_type, "group")
         self.assertEqual(chat.group_info.owner.name, "Ashitemaru")
 
-    def test_get_chat_info(self):
+    def test_get_group_info(self):
         headers = self.generate_header("Ashitemaru")
         data = {"username":"Ashitemaru","chat_id": str(group1.id)}
         res = self.client.post("/group/info", content_type="application/json", **headers, data=json.dumps(data))
@@ -912,6 +912,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(res.json()["name"], "group1")
         self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
+        self.assertEqual(len(res.json()["participants"]),3)
     
     def test_chat_load_upwards_success(self):
         headers = self.generate_header("Ashitemaru3")
@@ -949,3 +950,22 @@ class UserTests(TransactionTestCase):
         group1.refresh_from_db()
         groupinfo1.refresh_from_db()
         self.assertEqual(group1.group_info.owner.name, "Ashitemaru3")
+        #下面是反向交接
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(group1.id),"new_ownername":"Ashitemaru"}
+        res = self.client.post("/group/handover", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.status_code, 200)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        self.assertEqual(group1.group_info.owner.name, "Ashitemaru")
+
+    def test_group_quit_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(group1.id)}
+        res = self.client.post("/group/quit", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        self.assertEqual(len(ChatParticipant.objects.filter(chat=group1)),2)

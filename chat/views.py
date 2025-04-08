@@ -260,3 +260,32 @@ def group_owner_handover(req:HttpRequest):
         return request_failed(14, "Not Available", status_code=401)
     return request_success()
 
+@CheckRequire
+def group_quit(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    result = user_jwt(req)
+    if result[0] != 0:
+        return request_failed(result[0], result[1], status_code=401)
+    else :
+        user_data = result[1]
+    
+    body = json.loads(req.body.decode("utf-8"))
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [name]"
+    )
+    try:
+        user = UserManager.get(name=username)
+        chat = Chat.objects.get(id= chat_id)
+    except:
+        return request_failed(4, "Chat or User not found", status_code=401)
+    try:
+        ChatManager.group_quit(user=user,chat=chat)
+    except:
+        return request_failed(14, "Not Available", status_code=401)
+    return request_success()
