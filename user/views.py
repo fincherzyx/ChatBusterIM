@@ -8,6 +8,7 @@ from django.core.files.storage import default_storage
 from IM_project.settings import MEDIA_ROOT, AVATAR_ROOT
 from IM_project.safemethods import *
 from user.models import User, Friend, Tag, FriendProfile
+from utils.utils_exception import *
 from utils.utils_request import (
     BAD_METHOD,
     request_failed,
@@ -16,7 +17,7 @@ from utils.utils_request import (
 )
 from utils.utils_require import MAX_CHAR_LENGTH, CheckRequire, require
 from utils.utils_time import get_timestamp
-from utils.utils_jwt import generate_jwt_token, check_jwt_token, user_jwt
+from utils.utils_jwt import generate_jwt_token, check_jwt_token
 
 @CheckRequire
 def startup(req: HttpRequest):
@@ -24,7 +25,7 @@ def startup(req: HttpRequest):
         "Congratulations! You have successfully installed the requirements. Go ahead!"
     )
 
-# @CheckRequire
+@CheckRequire
 def register(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
@@ -46,50 +47,39 @@ def register(req: HttpRequest):
         body, "email", "string", err_msg="Missing or error type of [email]"
     )
 
-    # TODO Start: [Student] Finish the register function according to the comments below
-    # If the user already exists, return request_failed with code 1, "User already exists", http status code 400
-    # Else create a new user and save, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
     if UserManager.filter(name=username).exists():
         return request_failed(1, "User already exists", status_code=400)
     else:
-        user = UserManager.create(name=username, password=password,email= email)
+        try:
+            user = UserManager.create(name=username, password=password,email= email)
+        except UserError as e:
+            return request_failed(e.code, e.message, status_code=400)
         ret = update_avatar(req,user)
         if type(ret) == JsonResponse:
             return ret
         user.avatar = ret
         user.save()
         return request_success({"token": generate_jwt_token(username)})
-    # TODO End: [Student] Finish the register function according to the comments above
 
 @CheckRequire
 def login(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Request body example: {"username": "Ashitemaru", "password": "123456"}
     body = json.loads(req.body.decode("utf-8"))
-
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
     password = require(
         body, "password", "string", err_msg="Missing or error type of [password]"
     )
-
-    # TODO Start: [Student] Finish the login function according to the comments below
-    # If the user does not exist, create a new user and save; while if the user exists, check the password
-    # If new user or checking success, return code 0, "Succeed", with {"token": generate_jwt_token(user_name)}
-    # Else return request_failed with code 2, "Wrong password", http status code 401
     try:
         user = UserManager.get(name=username)
         if user.password == password:
             return request_success({"token": generate_jwt_token(username)})
         else:
             return request_failed(2, "Wrong password", status_code=401)
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
-    # TODO End: [Student] Finish the login function according to the comments above
-
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
 
 #logout
 def logout(req: HttpRequest):
@@ -104,162 +94,125 @@ def info(req: HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
     try:
-        auth_username= user_data["username"]
-        temporary_user = UserManager.get(name=auth_username)
-    except UserDoesNotExist:
-        return request_failed(7, "Auth failed", status_code=401)
+        UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
-
-    # Get the user object
     try:
         user = UserManager.get(name=username)
         return request_success({"User":user.serialize()})
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
     
 @CheckRequire
 def search(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
     try:
-        auth_username= user_data["username"]
-        temporary_user = UserManager.get(name=auth_username)
-    except UserDoesNotExist:
-        return request_failed(7, "Auth failed", status_code=401)
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
-
-    # Get the user object
     try:
-        users = UserManager.filter(name__icontains=username).exclude(name=temporary_user.name)
+        users = UserManager.filter(name__icontains=username).exclude(name=auth_user.name)
         return request_success({"User":[
             user.serialize() for user in users
         ]})
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
 
 @CheckRequire
 def verify(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-    
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
-
-    # Get the user object
     try:
-        user = UserManager.get(name=user_data["username"])
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    try:
         if user.password != require(
             json.loads(req.body.decode("utf-8")), "password", "string", err_msg="Missing or error type of [password]"
         ):
             return request_failed(2, "Wrong password", status_code=401)
         return request_success({"isVerified": True})
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
 @CheckRequire  
 def account(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-    
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
     newpwd = require(
-        body, "newpassword", "string", err_msg="Missing or error type of [password]"
+        body, "newpassword", "string", err_msg="Missing or error type of [newpassword]"
     )
     email = require(
         body, "email", "string", err_msg="Missing or error type of [email]"
     )
     try:
-        user = UserManager.get(name=user_data["username"])
         if newpwd != '':
             user.password = newpwd
         user.name= username
         user.email= email
         user.save()
         return request_success({"token": generate_jwt_token(user.name)})
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
     
 @CheckRequire   
 def friendlist(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
     try:
-        user = UserManager.get(name=user_data["username"])
-        return request_success({"friendlist":user.friendlist()})
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    return request_success({"friendlist":user.friendlist()})
     
 @CheckRequire
 def delete_friend(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-    
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
     try:
-        user = UserManager.get(name=user_data["username"])
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    try:
         body = json.loads(req.body.decode("utf-8"))
         username = require(
             body, "username", "string", err_msg="Missing or error type of [username]"
         )
         user2  = UserManager.get(name=username)
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
     try:
         FriendManager.delete_friends(user,user2)
-    except ValueError:
-        request_failed(8,"Not Friend yet", status_code=401)
+    except FriendError as e:
+        request_failed(e.code,e.message, status_code=401)
 
 @CheckRequire
 def init_tag(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
     try:
-        user = UserManager.get(name=user_data["username"])
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    try:
         body = json.loads(req.body.decode("utf-8"))
         tag = require(
             body, "tag", "string", err_msg="Missing or error type of [tag]"
@@ -276,8 +229,8 @@ def init_tag(req:HttpRequest):
         )
         try:
             tag_users = [UserManager.get(name=user) for user in tag_users]
-        except UserDoesNotExist:
-            return request_failed(5, "User not found", status_code=401)
+        except UserError as e:
+            return request_failed(e.code, e.message, status_code=401)
         tag_friendship = []
         for tag_user in tag_users:
             if not FriendManager.are_friends(user, tag_user):
@@ -294,22 +247,17 @@ def init_tag(req:HttpRequest):
             profile.tag.add(Tag.objects.get(owner=user, name=tag))
             profile.save()
         return request_success()
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+    except UserError as e:
+        return request_failed(e.code, e.message, status_code=401)
     
 @CheckRequire
 def get_tag(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
     try:
-        user = UserManager.get(name=user_data["username"])
-    except UserDoesNotExist:
-        return request_failed(5, "User not found", status_code=401)
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     tags = Tag.objects.filter(owner=user)
     result = {}
     for tag in tags:
@@ -317,8 +265,7 @@ def get_tag(req:HttpRequest):
         result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
     return request_success(result)
 
-        
-# @CheckRequire
+@CheckRequire
 def update_avatar(req:HttpRequest,user:User):
     avatar_file = req.FILES.get("avatar")
     if not avatar_file:

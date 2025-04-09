@@ -31,14 +31,8 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self, 4004, "Action not found")
     @sync_to_async
     def create_request(self, receiver_id):
-        try:
-            receiver = UserManager.get(id=receiver_id)
-            request = FriendManager.send_request(sender=self.user, receiver=receiver)
-            return SUCCESS
-        except UserDoesNotExist:
-            return [4007,"User not found"]
-        except FriendRequestError as e:
-            return [4008, str(e)]
+        receiver = UserManager.get(id=receiver_id)
+        FriendManager.send_request(sender=self.user, receiver=receiver)
 
     async def send_friend_request(self, data):
         try:
@@ -47,19 +41,15 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self,4004, "receiver_id not found")
             return
         try:
-            created =await self.create_request(receiver_id)
-            if created == SUCCESS:
-                await send_ws_success(self,'send_friend_request')
-                await self.channel_layer.group_send(f"friend_request_{receiver_id}", {
-                    'type': 'friend_request_notification',
-                    'broadcastby': self.user.name,
-                    'message': 'You have a new friend request'
-                })
-            else:
-                await send_ws_error(self, created[0],created[1])
-        except ValueError as e:
-            await send_ws_error(self, 4005, str(e))
-            return
+            await self.create_request(receiver_id)
+            await send_ws_success(self,'send_friend_request')
+            await self.channel_layer.group_send(f"friend_request_{receiver_id}", {
+                'type': 'friend_request_notification',
+                'broadcastby': self.user.name,
+                'message': 'You have a new friend request'
+            })
+        except BaseCustomError as e:
+            await send_ws_error(self, e.code, e.message)
     async def friend_request_notification(self, event):
         data = {"user":event["broadcastby"],"message":event["message"]}
         await send_ws_success(self, 'friend_request', data)
@@ -75,31 +65,24 @@ class FriendConsumer(AsyncWebsocketConsumer):
 
     @sync_to_async
     def accept_request(self, sender_id):
-        try:
-            sender= UserManager.get(id=sender_id)
-            return FriendManager.accept_request(sender=sender,receiver=self.user)
-        except UserDoesNotExist:
-            return [4007,"User not found"]
-        except Friend_request.DoesNotExist:
-            return [4004,"Friend_request not found"]
-        except FriendRequestError as e:
-            return [4006, str(e)]
+        sender= UserManager.get(id=sender_id)
+        FriendManager.accept_request(sender=sender,receiver=self.user)
     async def accept_friend_request(self,data):
         try:
             sender_id = data['sender_id']
         except KeyError:
             await send_ws_error(self,4004, "sender_id not found")
             return
-        accepted = await self.accept_request(sender_id)
-        if accepted == SUCCESS:
+        try:
+            await self.accept_request(sender_id)
             await send_ws_success(self, 'accept_friend_request')
             await self.channel_layer.group_send(f"friend_request_{sender_id}", {
                     'type': 'friend_accept_notification',
                     'broadcastby': self.user.name,
                     'message': 'Your request has been accepted'
                 })
-        else:
-            await send_ws_error(self, accepted[0],accepted[1])
+        except BaseCustomError as e:
+            await send_ws_error(self, e.code, e.message)
     async def friend_accept_notification(self, event):
         """ 被请求者接收 WebSocket 推送 """
         data = {"user":event["broadcastby"],"message":event["message"]}
@@ -107,31 +90,24 @@ class FriendConsumer(AsyncWebsocketConsumer):
 
     @sync_to_async
     def reject_request(self, sender_id):
-        try:
-            sender= UserManager.get(id=sender_id)
-            return FriendManager.reject_request(sender=sender,receiver=self.user)
-        except UserDoesNotExist:
-            return [4007,"User not found"]
-        except Friend_request.DoesNotExist:
-            return [4004,"Friend_request not found"]
-        except FriendRequestError as e:
-            return [4006, str(e)]
+        sender= UserManager.get(id=sender_id)
+        FriendManager.reject_request(sender=sender,receiver=self.user)
     async def reject_friend_request(self,data):
         try:
             sender_id = data['sender_id']
         except KeyError:
             await send_ws_error(self,4004, "sender_id not found")
             return
-        accepted = await self.reject_request(sender_id)
-        if accepted == SUCCESS:
+        try:
+            await self.reject_request(sender_id)
             await send_ws_success(self, 'reject_friend_request')
             await self.channel_layer.group_send(f"friend_request_{sender_id}", {
                     'type': 'friend_reject_notification',
                     'broadcastby': self.user.name,
                     'message': 'Your request has been rejected'
                 })
-        else:
-            await send_ws_error(self, accepted[0],accepted[1])
+        except BaseCustomError as e:
+            await send_ws_error(self, e.code, e.message)
     async def friend_reject_notification(self, event):
         """ 被请求者接收 WebSocket 推送 """
         data = {"user":event["broadcastby"],"message":event["message"]}

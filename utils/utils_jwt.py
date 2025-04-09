@@ -5,6 +5,7 @@ import time
 import json
 import base64
 from typing import Optional
+from utils.utils_exception import UserError
 # c.f. https://thuse-course.github.io/course-index/basic/jwt/#jwt
 # !Important! Change this to your own salt, better randomly generated!"
 SALT = "sretsuBguB".encode("utf-8")
@@ -79,15 +80,3 @@ def check_jwt_token(token: str) -> Optional[dict]:
         return None
     
     return payload["data"]
-
-def user_jwt(req):
-    
-    token = req.headers.get("Authorization")
-    if not token:
-        return [3, "Token not found", 401]
-
-    # Check the token
-    user_data = check_jwt_token(token[7:])
-    if user_data is None:
-        return [4, "Token invalid", 401]
-    return [0,user_data]

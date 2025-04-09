@@ -1,30 +1,51 @@
 from user.models import *
 from chat.models import *
 from utils.utils_constant import *
-from utils.utils_response import FriendRequestError
 from utils.utils_time import get_timestamp
+from utils.utils_exception import *
+from utils.utils_jwt import check_jwt_token
 from functools import wraps
+import json
+
 
 class UserManager:
+    @staticmethod
+    def get_by_jwt(req):
+        token = req.headers.get("Authorization")
+        if not token:
+            raise UserError.throw(1005)
+        # Check the token
+        user_data = check_jwt_token(token[7:])
+        if user_data is None:
+            raise UserError.throw(1005)
+        try:
+            user = UserManager.get(name=user_data['username'])
+        except:
+            raise UserError.throw(1005)
+        return user
     @staticmethod
     def get(**kwargs):
         try:
             user = User.objects.get(**kwargs)
-            if user.name == ANONYMOUS_USERNAME:
-                raise UserDoesNotExist
-            return user
         except User.DoesNotExist:
-            raise UserDoesNotExist
+            raise UserError.throw(1001)
+        if user.name == ANONYMOUS_USERNAME:
+            raise UserError.throw(1003)
+        return user
     @staticmethod
     def filter(**kwargs):
-        return User.objects.filter(**kwargs).exclude(name=ANONYMOUS_USERNAME)
+        try:
+            userlist =  User.objects.filter(**kwargs).exclude(name=ANONYMOUS_USERNAME)
+            return userlist
+        except:
+            raise UserError.throw(1000)
     @staticmethod
     def create(**kwargs):
         if kwargs.get('name') != ANONYMOUS_USERNAME:
             user = User.objects.create(**kwargs)
             return user
         else:
-            raise UserDoesNotExist
+            raise UserError.throw(1002)
     @staticmethod
     def get_anonymous_user():
         try:
@@ -37,7 +58,7 @@ class FriendManager:
     @staticmethod
     def make_friends(user_a, user_b):
         if user_a == user_b:
-            raise ValueError("You cannot be friends with yourself.")
+            raise FriendError.throw(2001)
         
         # 排序确保唯一性（user1.id < user2.id）
         user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
@@ -50,6 +71,8 @@ class FriendManager:
             chat, created = Chat.objects.get_or_create(name=f"{user1.name} & {user2.name}", chat_type= 'private')
             ChatParticipant.objects.get_or_create(user=user1, chat=chat)
             ChatParticipant.objects.get_or_create(user=user2, chat=chat)
+        else:
+            raise FriendError.throw(2002)
         return friend, created
     @staticmethod
     def are_friends(user_a, user_b):
@@ -58,19 +81,13 @@ class FriendManager:
     @classmethod
     def delete_friends(cls,user_a, user_b):
         if not cls.are_friends(user_a, user_b):
-            raise ValueError("Users are not friends")
-        
+            raise FriendError.throw(2006)
         # 排序确保定位到唯一Friend关系
         user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
-        try:
-            friend = Friend.objects.get(user1=user1, user2=user2)
-        except Friend.DoesNotExist:
-            raise ValueError("Friend relationship does not exist")
-
+        Friend.objects.get(user1=user1, user2=user2).delete()
         # 删除 FriendProfile 双向
         FriendProfile.objects.filter(owner=user1, friend=user2).delete()
         FriendProfile.objects.filter(owner=user2, friend=user1).delete()
-
         # 删除双方的 FriendRequest（无论谁是 sender 或 receiver）
         Friend_request.objects.filter(sender=user1, receiver=user2).delete()
         Friend_request.objects.filter(sender=user2, receiver=user1).delete()
@@ -82,22 +99,22 @@ class FriendManager:
             sender= request.sender
             receiver= request.receiver
             if sender.id == receiver.id:
-                raise FriendRequestError("Can't add yourself")
+                raise FriendError.throw(2001)
             if FriendManager.are_friends(sender, receiver):
-                raise FriendRequestError("Request already fulfilled")
+                raise FriendError.throw(2002)
             try:
                 request2 = Friend_request.objects.get(sender=receiver,receiver= sender)
                 if request2.status == 'ongoing':
-                    raise FriendRequestError("Just Approve")
+                    raise FriendError.throw(2005)
             except Friend_request.DoesNotExist:
-                continue_execution=1 # 继续执行
+                pass # 继续执行
             if request.status == "rejected":
                 request.status = "ongoing"
                 request.save()
             return request
-        except:
+        except Exception as e:
             request.delete()
-            raise
+            raise e
     @staticmethod
     def accept_request(**kwargs):
         try:
@@ -110,9 +127,9 @@ class FriendManager:
                 FriendManager.make_friends(sender, receiver)
                 return SUCCESS
             else:
-                raise FriendRequestError("Wrong status of request")
+                raise FriendError.throw(2005)
         except Friend_request.DoesNotExist:
-            raise
+            raise FriendError.throw(2004)
     
     @staticmethod
     def reject_request(**kwargs):
@@ -123,27 +140,50 @@ class FriendManager:
                 request.save()
                 return SUCCESS
             else:
-                raise FriendRequestError('Wrong status of request')
+                raise FriendError.throw(2005)
         except Friend_request.DoesNotExist:
-            raise
+            raise FriendError.throw(2004)
 class ChatManager:
+    @staticmethod
+    def get(**kwargs):
+        try:
+            chat = Chat.objects.get(**kwargs)
+        except Chat.DoesNotExist:
+            raise ChatError.throw(3009)
+        return chat
+    @staticmethod
+    def get_message(**kwargs):
+        try:
+            message = Message.objects.get(**kwargs)
+        except Message.DoesNotExist:
+            raise ChatError.throw(3003)
+        return message
+    @staticmethod
+    def get_user_message_status(**kwargs):
+        try:
+            message = UserMessageStatus.objects.get(**kwargs)
+        except UserMessageStatus.DoesNotExist:
+            raise ChatError.throw(3010)
+        if message.visible_or_not == False:
+            raise ChatError.throw(3010)
+        return message
     @staticmethod
     def user_in_chat(user, chat):
         try:
             _ = ChatParticipant.objects.get(user=user, chat=chat)
-            return True
+            return _
         except ChatParticipant.DoesNotExist:
-            return False
+            raise ChatError.throw(3001)
     @staticmethod
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None,created_time=None):
-        # 先创建消息对象
+        ChatManager.user_in_chat(user=sender, chat=chat)#确保用户在聊天中
         if created_time:
             message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type,created_time=created_time)
         else :
             message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type)
         message.save()
         if reply_to is not None:
-            replied_message = Message.objects.get(id=reply_to)
+            replied_message = ChatManager.get_message(id=reply_to)
             message.reply_to = replied_message
             message.save()
             replied_message.been_replied += 1
@@ -152,7 +192,7 @@ class ChatManager:
         # 设定未读用户：除了 sender 以外的所有参与者
         participants = ChatParticipant.objects.filter(chat=chat).exclude(user=sender).values_list('user', flat=True)
         for participant in participants:
-            user = User.objects.get(id=participant)
+            user = UserManager.get(id=participant)
             UserMessageStatus.objects.create(user=user, message=message)
         return message
     @staticmethod
@@ -166,16 +206,14 @@ class ChatManager:
         data=[]
         for message in messages:
             try:
-                user_settings = UserMessageStatus.objects.get(user=user, message=message)
-                if user_settings.visible_or_not == False:
-                    continue
-            except UserMessageStatus.DoesNotExist:
+                ChatManager.get_user_message_status(user=user, message=message)
+            except ChatError:
                 continue
             data.append(message.serialize())
         return data
     @staticmethod
     def set_chatstatus(user, chat, mute = None, pinned = None, nickname = None):
-        status = ChatParticipant.objects.get(user=user, chat=chat)
+        status = ChatManager.user_in_chat(user=user, chat=chat)
         if mute is not None:
             status.mute = mute
         if pinned is not None:
@@ -187,7 +225,7 @@ class ChatManager:
     def create_group(owner, name, userlist=[], description=None):
         for user in userlist:
             if not FriendManager.are_friends(owner, user):
-                raise ValueError("User not friend")
+                raise FriendError.throw(2006)
         chat = Chat.objects.create(name=name, chat_type='group')
         info = GroupInfo.objects.create(chat=chat, name=name, owner=owner)
         if description is not None:
@@ -200,16 +238,11 @@ class ChatManager:
 
     @staticmethod
     def get_group_info(user, chat):
-        participate = ChatParticipant.objects.filter(user=user, chat=chat)
-        if not participate.exists():
-            raise ValueError("User not in chat")
+        ChatManager.user_in_chat(user=user, chat=chat)
         if chat.chat_type != 'group':
-            raise ValueError("Chat is not a group")
-        try:
-            group_info = GroupInfo.objects.get(chat=chat)
-            data=group_info.serialize()
-        except GroupInfo.DoesNotExist:
-            raise ValueError("Group info does not exist")
+            raise ChatError.throw(3002)
+        group_info = GroupInfo.objects.get(chat=chat)
+        data=group_info.serialize()
         participants = ChatParticipant.objects.filter(chat=chat)
         data['participants'] = [participant.user.serialize() for participant in participants]
         return data
@@ -230,37 +263,33 @@ class ChatManager:
             data += [message.serialize() for message in messages_down]
             data.sort(key=lambda x: x['created_time']) #防止奇怪的排序错误
         else:
-            raise ValueError("Invalid direction")
+            raise GeneralError.throw(5001)
         return data
     @staticmethod
     def group_owner_handover(user, chat, new_owner):
         if chat.chat_type != 'group':
-            raise ValueError("Chat is not a group")
-        if not ChatManager.user_in_chat(user, chat):
-            raise ValueError("User not in chat")
-        if not ChatManager.user_in_chat(new_owner, chat):
-            raise ValueError("New owner not in chat")
+            raise ChatError.throw(3002)
+        user1_settings= ChatManager.user_in_chat(user, chat)
+        user2_settings= ChatManager.user_in_chat(new_owner, chat)
+        ChatManager.user_in_chat(new_owner, chat)
         group_info = GroupInfo.objects.get(chat=chat)
-        user1_settings = ChatParticipant.objects.get(user=user, chat=chat)
-        user2_settings = ChatParticipant.objects.get(user=new_owner, chat=chat)
         user1_settings.is_admin = ADMIN
         user2_settings.is_admin = OWNER
         user1_settings.save()
         user2_settings.save()
         if user.name != group_info.owner.name:
-            raise ValueError("User is not the owner")
+            raise ChatError.throw(3006)
         group_info.owner = new_owner
         group_info.save()
         return 
     @staticmethod
     def group_quit(user, chat):
         if chat.chat_type != 'group':
-            raise ValueError("Chat is not a group")
-        if not ChatManager.user_in_chat(user, chat):
-            raise ValueError("User not in chat")
+            raise ChatError.throw(3002)
+        ChatManager.user_in_chat(user, chat)
         group_info = GroupInfo.objects.get(chat=chat)
         if user.name == group_info.owner.name:
-            raise ValueError("Owner cannot quit group")
+            raise ChatError.throw(3007)
         ChatParticipant.objects.get(user=user, chat=chat).delete()
         return
 

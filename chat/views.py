@@ -16,7 +16,7 @@ from utils.utils_request import (
 )
 from utils.utils_require import MAX_CHAR_LENGTH, CheckRequire, require
 from utils.utils_time import get_timestamp
-from utils.utils_jwt import generate_jwt_token, check_jwt_token,user_jwt
+from utils.utils_jwt import generate_jwt_token, check_jwt_token
 
 @CheckRequire
 def delete_message(req: HttpRequest):
@@ -24,11 +24,10 @@ def delete_message(req: HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
 
@@ -38,9 +37,11 @@ def delete_message(req: HttpRequest):
     message_id = require(
         body, "message_id", "string", err_msg= "Missing or error type of [message_id]"
     )
-    
-    user = UserManager.get(name=username)
-    message = Message.objects.get(id= message_id)
+    try:
+        user = UserManager.get(name=username)
+        message = Message.objects.get(id= message_id)
+    except:
+        return request_failed(4, "Message or User not found", status_code=401)
     try:
         chat = message.chat
         ChatParticipant.objects.get(user=user, chat = chat)
@@ -55,11 +56,10 @@ def select_message(req: HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
 
@@ -92,11 +92,10 @@ def set_chat(req: HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
 
@@ -128,11 +127,10 @@ def load_message(req:HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
     username = require(
@@ -150,8 +148,7 @@ def load_message(req:HttpRequest):
     try:
         user = UserManager.get(name=username)
         chat = Chat.objects.get(id= chat_id)
-        if not ChatManager.user_in_chat(user=user, chat=chat):
-            return request_failed(12, "User not in chat", status_code=401)
+        ChatManager.user_in_chat(user=user, chat=chat)
     except:
         return request_failed(4, "Chat or User not found", status_code=401)
     try:
@@ -166,11 +163,10 @@ def create_group(req: HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
 
@@ -203,11 +199,10 @@ def get_group_info(req:HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
     username = require(
@@ -232,11 +227,10 @@ def group_owner_handover(req:HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
     username = require(
@@ -266,11 +260,10 @@ def group_quit(req:HttpRequest):
         return BAD_METHOD
 
     # Get the token from the request header
-    result = user_jwt(req)
-    if result[0] != 0:
-        return request_failed(result[0], result[1], status_code=401)
-    else :
-        user_data = result[1]
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
     
     body = json.loads(req.body.decode("utf-8"))
     username = require(

@@ -241,7 +241,7 @@ class UserTests(TransactionTestCase):
         _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
-        assert response['error']['code']==4007
+        assert response['error']['code']==1003
 
         # 断开连接
         await communicator.disconnect()
@@ -298,8 +298,8 @@ class UserTests(TransactionTestCase):
         _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
-        assert response['error']['code'] ==4008
-        assert response['error']['message']=="Request already fulfilled"
+        assert response['error']['code'] ==2002
+        assert response['error']['message']=="Users are already friends"
 
         # 断开连接
         await communicator.disconnect()
@@ -328,8 +328,8 @@ class UserTests(TransactionTestCase):
         _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
-        assert response['error']['code'] ==4008
-        assert response['error']['message']=="Just Approve"
+        assert response['error']['code'] ==2005
+        assert response['error']['message']=="Invalid request status"
 
         # 断开连接
         await communicator.disconnect()
@@ -355,8 +355,8 @@ class UserTests(TransactionTestCase):
         _ = await communicator.receive_json_from()
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
-        assert response['error']['code'] ==4008
-        assert response['error']['message']=="Can't add yourself"
+        assert response['error']['code'] ==2001
+        assert response['error']['message']=="Cannot add yourself as friend"
         assert await sync_to_async(Friend_request.objects.filter(sender=user1, receiver=user1).exists)() is False
         
 
@@ -552,7 +552,7 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
-        assert response['error']['code']== 4006
+        assert response['error']['code']== 2005
 
         await communicator.disconnect()
     @pytest.mark.django_db
@@ -577,7 +577,7 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
-        assert response['error']['code']== 4004
+        assert response['error']['code']== 2004
 
         await communicator.disconnect()
     @pytest.mark.django_db
@@ -639,7 +639,7 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
-        assert response['error']['code']== 4006
+        assert response['error']['code']== 2005
 
         await communicator.disconnect()
     @pytest.mark.django_db
@@ -663,7 +663,7 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['status']== 'error'
         # 验证状态已修改
-        assert response['error']['code']== 4004
+        assert response['error']['code']== 2004
 
         await communicator.disconnect()
     # ! HTTP Test section
@@ -685,7 +685,7 @@ class UserTests(TransactionTestCase):
         data = {"username": "NonExistingUser", "password": "123456"}
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.json()["code"], 1001)
     
     def test_login_illegal_method(self):
         res = self.client.get("/login")
@@ -712,6 +712,13 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.json()["code"], 1)
 
+    def test_register_anonymous_user(self):
+        data = {"username": ANONYMOUS_USERNAME, "password": "123456", "email":"ash@ash.com"}
+        res = self.client.post("/register", data=data, content_type="application/json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["code"], 1002)
+        self.assertEqual(res.json()["info"],"User already exists")
+
     def test_info_success(self):
         headers = self.generate_header("Ashitemaru")
         data = {"username": "Ashitemaru"}
@@ -725,14 +732,14 @@ class UserTests(TransactionTestCase):
         data = {"username": ANONYMOUS_USERNAME}
         res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.json()["code"], 1001)
 
     def test_info_authfailed(self):
         headers = self.generate_header("nonexistinguser")
         data = {"username": "Ashitemaru"}
         res = self.client.post("/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 7)
+        self.assertEqual(res.json()["code"], 1005)
 
     def test_search_success(self):
         headers = self.generate_header("Ashitemaru")
@@ -747,7 +754,7 @@ class UserTests(TransactionTestCase):
         data = {"username": "NewUser", "password": "123456"}
         res = self.client.post("/verify", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.json()["code"], 1005)
 
     def test_verify_existing_user_wrong_password(self):
         data = {"username": "NewUser", "password": "123333"}
@@ -761,7 +768,7 @@ class UserTests(TransactionTestCase):
         data = {"username": "NewUser", "newpassword": "123333", "email": "Ash@ash.com"}
         res = self.client.post("/account", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.json()["code"], 1005)
 
     def test_account_user_exist(self):
         headers = self.generate_header("Ashitemaru")
@@ -782,7 +789,7 @@ class UserTests(TransactionTestCase):
         headers = self.generate_header("NonExistingUser")
         res = self.client.post("/friend/list", content_type="application/json", **headers)
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.json()["code"], 1005)
     def test_init_tag_success(self):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"dupicants", "users": ["Ashitemaru2","Ashitemaru3"],"action":"create"}
@@ -807,7 +814,7 @@ class UserTests(TransactionTestCase):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"stranger", "users": ["nobody","Ashitemaru3"],"action":"create"}
         res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
-        self.assertEqual(res.json()["code"], 5)
+        self.assertEqual(res.json()["code"], 1001)
         self.assertEqual(res.status_code, 401)
     def test_update_tag_success(self):
         headers = self.generate_header("Ashitemaru")

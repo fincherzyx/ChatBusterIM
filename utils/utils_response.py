@@ -49,5 +49,4 @@ async def send_ws_broadcast(consumer, status, broadcastby , data=None):
         'data': data,
     }))
 
-class FriendRequestError(Exception):
-    pass
+
