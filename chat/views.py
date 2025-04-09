@@ -22,15 +22,11 @@ from utils.utils_jwt import generate_jwt_token, check_jwt_token
 def delete_message(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Get the token from the request header
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
-
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
@@ -40,29 +36,20 @@ def delete_message(req: HttpRequest):
     try:
         user = UserManager.get(name=username)
         message = Message.objects.get(id= message_id)
-    except:
-        return request_failed(4, "Message or User not found", status_code=401)
-    try:
-        chat = message.chat
-        ChatParticipant.objects.get(user=user, chat = chat)
-    except:
-        return request_failed(12, "Message not available for user", status_code=401)
-    ChatManager.delete_message(user=user, message=message)
+        ChatManager.delete_message(user=user, message=message)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
     return request_success()
     
 @CheckRequire
 def select_message(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Get the token from the request header
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
-
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
@@ -77,28 +64,21 @@ def select_message(req: HttpRequest):
     )
     try:
         user = UserManager.get(name=username)
-        chat = Chat.objects.get(id= chat_id)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
-    try:
+        chat = ChatManager.get(id= chat_id)
         data = ChatManager.filter_message_for_user(user, chat=chat, created_time__gte=time_start, created_time__lte=time_end, order_by='created_time')
-    except:
-        return request_failed(12, "Message not available for user", status_code=401)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
     return request_success({"data":data})
 
 @CheckRequire
 def set_chat(req: HttpRequest):
     if req.method != "POST":
-        return BAD_METHOD
-
-    # Get the token from the request header
+        return BAD_METHODr
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
-
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
@@ -108,30 +88,21 @@ def set_chat(req: HttpRequest):
     mute = body.get("mute", None)
     pinned = body.get("pinned", None)
     nickname = body.get("nickname", None)
-    
     try:
         user = UserManager.get(name=username)
-        chat = Chat.objects.get(id= chat_id)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
-    
-    try:
+        chat = ChatManager.get(id= chat_id)
         ChatManager.set_chatstatus(user=user, chat=chat, mute=mute, pinned=pinned, nickname=nickname)
-    except:
-        return request_failed(12, "Message not available for user", status_code=401)
-    
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
     return request_success()
 @CheckRequire
 def load_message(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Get the token from the request header
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
@@ -147,29 +118,21 @@ def load_message(req:HttpRequest):
     )
     try:
         user = UserManager.get(name=username)
-        chat = Chat.objects.get(id= chat_id)
-        ChatManager.user_in_chat(user=user, chat=chat)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
-    try:
-        data = ChatManager.load_chat_context(chat=chat, time=time_bound, direction=direction)
-    except:
-        return request_failed(12, "Message not available for user", status_code=401)
+        chat = ChatManager.get(id= chat_id)
+        data = ChatManager.load_chat_context(user=user,chat=chat, time=time_bound, direction=direction)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
     return request_success({"data":data})
 
 @CheckRequire
 def create_group(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Get the token from the request header
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
-
     ownername = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
@@ -180,17 +143,14 @@ def create_group(req: HttpRequest):
         body, "userlist", "list", err_msg= "Missing or error type of [userlist]"
     )
     userlist=[]
-    for username in usernamelist:
-        try:
+    try:
+        for username in usernamelist:
             user = UserManager.get(name=username)
             userlist.append(user)
-        except:
-            return request_failed(4, "User not found", status_code=401)
-    try:
         user = UserManager.get(name=ownername)
         chat = ChatManager.create_group(owner=user, name=name, userlist=userlist)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
+    except BaseCustomError as e:
+        return request_failed(e.code,e.message, status_code=401)
     return request_success({"chat_id":chat.id})
 
 @CheckRequire
@@ -203,7 +163,6 @@ def get_group_info(req:HttpRequest):
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
@@ -213,25 +172,19 @@ def get_group_info(req:HttpRequest):
     )
     try:
         user = UserManager.get(name=username)
-        chat = Chat.objects.get(id= chat_id)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
-    try:
+        chat = ChatManager.get(id= chat_id)
         data = ChatManager.get_group_info(user=user,chat=chat)
-    except:
-        return request_failed(14, "Not Available", status_code=401)
+    except BaseCustomError as e:
+        return request_failed(e.code,e.message, status_code=401)
     return request_success(data)
 @CheckRequire
 def group_owner_handover(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Get the token from the request header
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
@@ -244,27 +197,21 @@ def group_owner_handover(req:HttpRequest):
     )
     try:
         user = UserManager.get(name=username)
-        chat = Chat.objects.get(id= chat_id)
+        chat = ChatManager.get(id= chat_id)
         new_owner = UserManager.get(name=new_ownername)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
-    try:
         ChatManager.group_owner_handover(user=user,chat=chat,new_owner=new_owner)
-    except:
-        return request_failed(14, "Not Available", status_code=401)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
     return request_success()
 
 @CheckRequire
 def group_quit(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
-
-    # Get the token from the request header
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    
     body = json.loads(req.body.decode("utf-8"))
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
@@ -274,11 +221,8 @@ def group_quit(req:HttpRequest):
     )
     try:
         user = UserManager.get(name=username)
-        chat = Chat.objects.get(id= chat_id)
-    except:
-        return request_failed(4, "Chat or User not found", status_code=401)
-    try:
+        chat = ChatManager.get(id= chat_id)
         ChatManager.group_quit(user=user,chat=chat)
-    except:
-        return request_failed(14, "Not Available", status_code=401)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
     return request_success()

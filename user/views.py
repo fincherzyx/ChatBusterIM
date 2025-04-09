@@ -247,7 +247,7 @@ def init_tag(req:HttpRequest):
             profile.tag.add(Tag.objects.get(owner=user, name=tag))
             profile.save()
         return request_success()
-    except UserError as e:
+    except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
     
 @CheckRequire

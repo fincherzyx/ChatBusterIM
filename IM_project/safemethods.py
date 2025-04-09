@@ -197,12 +197,13 @@ class ChatManager:
         return message
     @staticmethod
     def delete_message(user, message):
-        user_settings = UserMessageStatus.objects.get(user=user, message= message)
+        user_settings = ChatManager.get_user_message_status(user=user, message= message)
         user_settings.visible_or_not = False
         user_settings.save()
     @staticmethod
-    def filter_message_for_user(user, order_by = None,**kwargs):
-        messages = Message.objects.filter(**kwargs).order_by(order_by) if order_by else Message.objects.filter(**kwargs)
+    def filter_message_for_user(user, chat,order_by = None,**kwargs):
+        ChatManager.user_in_chat(user=user, chat=chat)#确保用户在聊天中
+        messages = Message.objects.filter(chat=chat,**kwargs).order_by(order_by) if order_by else Message.objects.filter(**kwargs)
         data=[]
         for message in messages:
             try:
@@ -247,7 +248,8 @@ class ChatManager:
         data['participants'] = [participant.user.serialize() for participant in participants]
         return data
     @staticmethod
-    def load_chat_context(chat, time, direction= "upwards"):
+    def load_chat_context(user, chat, time, direction= "upwards"):#!!!本方法没有考虑删除与否，需要修改
+        ChatManager.user_in_chat(user=user, chat=chat)
         if direction == "upwards":
             messages = Message.objects.filter(chat=chat, created_time__lt=time).order_by('-created_time')[:10]
             data = [message.serialize() for message in messages]
