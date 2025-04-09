@@ -21,6 +21,7 @@ build:
     - master
     - dev
     - agile
+    - feature-manager
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -58,4 +59,5 @@ deploy:
     - master
     - dev
     - agile
+    - feature-manager
   # TODO End: [Student] Set as only main
