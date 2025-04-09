@@ -100,7 +100,7 @@ class Message(models.Model):
     #     return message
 
     def __str__(self):
-        return f"{self.sender.username}: {self.content[:20]}"
+        return f"{self.sender.name}: {self.content[:20]}"
 class UserMessageStatus(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='message_status')
     message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name='user_status')
@@ -110,7 +110,7 @@ class UserMessageStatus(models.Model):
         unique_together = ('user', 'message')
 
     def __str__(self):
-        return f"Status of {self.user.username} for message {self.message.id}"
+        return f"Status of {self.user.name} for message {self.message.id}"
 
 # 群聊额外信息（仅对 group 有用）
 class GroupInfo(models.Model):

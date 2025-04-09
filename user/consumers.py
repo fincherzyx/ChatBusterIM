@@ -52,7 +52,7 @@ class FriendConsumer(AsyncWebsocketConsumer):
                 await send_ws_success(self,'send_friend_request')
                 await self.channel_layer.group_send(f"friend_request_{receiver_id}", {
                     'type': 'friend_request_notification',
-                    'broadcastby': self.user.id,
+                    'broadcastby': self.user.name,
                     'message': 'You have a new friend request'
                 })
             else:
@@ -61,9 +61,8 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self, 4005, str(e))
             return
     async def friend_request_notification(self, event):
-        data = {"message":event["message"]}
-        await send_ws_broadcast(self, 'friend_request', event["broadcastby"], data)
-    
+        data = {"user":event["broadcastby"],"message":event["message"]}
+        await send_ws_success(self, 'friend_request', data)
     @sync_to_async
     def fetch_request(self):
         request_receive = Friend_request.objects.filter(receiver=self.user)
@@ -96,15 +95,15 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_success(self, 'accept_friend_request')
             await self.channel_layer.group_send(f"friend_request_{sender_id}", {
                     'type': 'friend_accept_notification',
-                    'broadcastby': self.user.id,
+                    'broadcastby': self.user.name,
                     'message': 'Your request has been accepted'
                 })
         else:
             await send_ws_error(self, accepted[0],accepted[1])
     async def friend_accept_notification(self, event):
         """ 被请求者接收 WebSocket 推送 """
-        data = {"message":event["message"]}
-        await send_ws_broadcast(self, 'friend_accept', event["broadcastby"], data)
+        data = {"user":event["broadcastby"],"message":event["message"]}
+        await send_ws_success(self, 'friend_accept', data)
 
     @sync_to_async
     def reject_request(self, sender_id):
@@ -128,12 +127,12 @@ class FriendConsumer(AsyncWebsocketConsumer):
             await send_ws_success(self, 'reject_friend_request')
             await self.channel_layer.group_send(f"friend_request_{sender_id}", {
                     'type': 'friend_reject_notification',
-                    'broadcastby': self.user.id,
+                    'broadcastby': self.user.name,
                     'message': 'Your request has been rejected'
                 })
         else:
             await send_ws_error(self, accepted[0],accepted[1])
     async def friend_reject_notification(self, event):
         """ 被请求者接收 WebSocket 推送 """
-        data = {"message":event["message"]}
-        await send_ws_broadcast(self, 'friend_reject', event["broadcastby"], data)
+        data = {"user":event["broadcastby"],"message":event["message"]}
+        await send_ws_success(self, 'friend_reject', data)

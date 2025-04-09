@@ -95,7 +95,8 @@ class FriendManager:
                 request.status = "ongoing"
                 request.save()
             return request
-        except Friend_request.DoesNotExist:
+        except:
+            request.delete()
             raise
     @staticmethod
     def accept_request(**kwargs):

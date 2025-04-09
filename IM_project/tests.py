@@ -357,6 +357,8 @@ class UserTests(TransactionTestCase):
         assert response['action'] == 'error'
         assert response['error']['code'] ==4008
         assert response['error']['message']=="Can't add yourself"
+        assert await sync_to_async(Friend_request.objects.filter(sender=user1, receiver=user1).exists)() is False
+        
 
         # 断开连接
         await communicator.disconnect()
@@ -396,8 +398,8 @@ class UserTests(TransactionTestCase):
         # **接收者 (user2) 应该收到好友请求通知**
         _ = await receiver_ws.receive_json_from()
         notification = await receiver_ws.receive_json_from()
-        assert notification['status'] == 'friend_request'
-        assert notification['broadcastby'] == user1.id
+        assert notification['action'] == 'friend_request'
+        assert notification['data']["user"] == user1.name
         assert "You have a new friend request" in notification["data"]['message']
 
         # 断开 WebSocket 连接
@@ -437,8 +439,8 @@ class UserTests(TransactionTestCase):
         # **接收者 (user2) 应该收到好友请求通知**
         _ = await receiver_ws.receive_json_from()
         notification = await receiver_ws.receive_json_from()
-        assert notification['status'] == 'friend_request'
-        assert notification['broadcastby'] == user1.id
+        assert notification['action'] == 'friend_request'
+        assert notification['data']["user"] == user1.name
         assert "You have a new friend request" in notification["data"]['message']
 
         # 断开 WebSocket 连接
@@ -513,8 +515,8 @@ class UserTests(TransactionTestCase):
         assert response['status']== 'success'
         _ = await communicator_sender.receive_json_from()
         notification = await communicator_sender.receive_json_from()
-        assert notification['status'] == 'friend_accept'
-        assert notification['broadcastby'] == receiver.id
+        assert notification['action'] == 'friend_accept'
+        assert notification['data']["user"] == receiver.name
         assert "Your request has been accepted" in notification['data']["message"]
 
         # 验证状态已修改
@@ -605,8 +607,8 @@ class UserTests(TransactionTestCase):
 
         _ = await communicator_sender.receive_json_from()
         notification = await communicator_sender.receive_json_from()
-        assert notification['status'] == 'friend_reject'
-        assert notification['broadcastby'] == receiver.id
+        assert notification['action'] == 'friend_reject'
+        assert notification['data']["user"] == receiver.name
         assert "Your request has been rejected" in notification['data']["message"]
 
         # 验证状态已修改
