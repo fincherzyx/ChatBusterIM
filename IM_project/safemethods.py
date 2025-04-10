@@ -254,21 +254,17 @@ class ChatManager:
         data['participants'] = [participant.user.serialize() for participant in participants]
         return data
     @staticmethod
-    def load_chat_context(user, chat, time, direction= "upwards"):#!!!本方法没有考虑删除与否，需要修改
+    def load_chat_context(user, chat, time, direction= "upwards"):
         ChatManager.user_in_chat(user=user, chat=chat)
         if direction == "upwards":
-            messages = Message.objects.filter(chat=chat, created_time__lt=time).order_by('-created_time')[:10]
-            data = [message.serialize() for message in messages]
+            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__lt=time, order_by='-created_time')[:10]
             data.reverse()
         elif direction == "downwards":
-            messages = Message.objects.filter(chat=chat, created_time__gt=time).order_by('created_time')[:10]
-            data = [message.serialize() for message in messages]
+            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:10]
         elif direction == "both": #lte则会包含当前消息msg
-            messages_up = Message.objects.filter(chat=chat, created_time__lte=time).order_by('-created_time')[:10]
-            messages_down = Message.objects.filter(chat=chat, created_time__gt=time).order_by('created_time')[:10]
-            data = [message.serialize() for message in messages_up]
+            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__lte=time, order_by='-created_time')[:10]
             data.reverse()
-            data += [message.serialize() for message in messages_down]
+            data += ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:10]
             data.sort(key=lambda x: x['created_time']) #防止奇怪的排序错误
         else:
             raise GeneralError.throw(5001)
