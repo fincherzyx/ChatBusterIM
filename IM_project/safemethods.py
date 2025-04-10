@@ -155,7 +155,7 @@ class ChatManager:
     def get_message(**kwargs):
         try:
             message = Message.objects.get(**kwargs)
-        except Message.DoesNotExist:
+        except:
             raise ChatError.throw(3003)
         return message
     @staticmethod
@@ -175,6 +175,11 @@ class ChatManager:
         except ChatParticipant.DoesNotExist:
             raise ChatError.throw(3001)
     @staticmethod
+    def message_in_chat(chat, message):
+        if message.chat != chat:
+            raise ChatError.throw(3010)
+        return True
+    @staticmethod
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None,created_time=None):
         ChatManager.user_in_chat(user=sender, chat=chat)#确保用户在聊天中
         if created_time:
@@ -184,6 +189,7 @@ class ChatManager:
         message.save()
         if reply_to is not None:
             replied_message = ChatManager.get_message(id=reply_to)
+            ChatManager.message_in_chat(chat=chat, message=replied_message)
             message.reply_to = replied_message
             message.save()
             replied_message.been_replied += 1

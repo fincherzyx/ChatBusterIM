@@ -23,17 +23,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
         action = data.get('action')
         if action == 'send_message':
             await self.send_message(data)
-        # elif action == 'set_read':
-        #     await self.set_read(data)
-        # elif action == 'get_messages':
-        #     await self.get_messages(data)
         else:
             await send_ws_error(self, 4004, "Action not found")
 
     @sync_to_async
     def create_message(self, chat_id, content, reply_to=None, file=None, msg_type='text'):
         chat = ChatManager.get(id=chat_id)
-        ChatManager.user_in_chat(chat=chat, user=self.user)  # 确保用户在聊天中
         message = ChatManager.create_message(sender=self.user, chat=chat, content=content, reply_to=reply_to, file=file, msg_type=msg_type)
         return message
 

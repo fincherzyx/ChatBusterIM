@@ -18,7 +18,7 @@ from utils.utils_require import MAX_CHAR_LENGTH, CheckRequire, require
 from utils.utils_time import get_timestamp
 from utils.utils_jwt import generate_jwt_token, check_jwt_token
 
-@CheckRequire
+# @CheckRequire
 def delete_message(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
@@ -35,7 +35,7 @@ def delete_message(req: HttpRequest):
     )
     try:
         user = UserManager.get(name=username)
-        message = Message.objects.get(id= message_id)
+        message = ChatManager.get_message(id= message_id)
         ChatManager.delete_message(user=user, message=message)
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
