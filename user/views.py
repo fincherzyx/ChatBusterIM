@@ -201,8 +201,9 @@ def delete_friend(req:HttpRequest):
         return request_failed(e.code, e.message, status_code=401)
     try:
         FriendManager.delete_friends(user,user2)
-    except FriendError as e:
-        request_failed(e.code,e.message, status_code=401)
+    except BaseCustomError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    return request_success()
 
 @CheckRequire
 def init_tag(req:HttpRequest):

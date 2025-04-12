@@ -47,11 +47,12 @@ class ChatError(BaseCustomError):
         3003: "Message not found",
         3004: "Invalid message type",
         3005: "Group info not found",
-        3006: "Not group owner",
+        3006: "Operation need higer admin level",
         3007: "Owner cannot quit group",
         3008: "Invalid operation direction",
         3009: "Chat not found",
         3010: "Message not available",
+        3011: "Chat dismissed",
     }
     @classmethod
     def throw(cls, code):

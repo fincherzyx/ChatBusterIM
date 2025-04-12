@@ -20,6 +20,7 @@ class Chat(models.Model):
     name = models.CharField(max_length=MAX_CHAR_LENGTH, blank=True, null=True)  # 群聊名称
     chat_type = models.CharField(max_length=10, choices=CHAT_TYPE, default='private')
     created_time = models.FloatField(default=utils_time.get_timestamp())
+    dismissed = models.BooleanField(default=False)  # 是否已解散
 
     def __str__(self):
         return f"{self.chat_type} - {self.id}"
@@ -33,12 +34,24 @@ class ChatParticipant(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, db_index=True)
     joined_at = models.FloatField(default=utils_time.get_timestamp())  # 加入时间
     is_admin = models.IntegerField(choices = AdminLevel.choices, default=MEMBER)  # 是否管理员
-    nickname = models.CharField(max_length=50, blank=True)  # 群内备注
+    nickname = models.CharField(max_length=50, null = True, blank = True)  # 群内备注
     pinned = models.BooleanField(default=False)           # 置顶
     mute = models.BooleanField(default=False)             # 消息免打扰
     unread_count = models.IntegerField(default=0) 
     class Meta:
         unique_together = ('user', 'chat')
+    
+    def serialize(self):
+        return {
+            "chat_id": str(self.chat.id),
+            "name": self.chat.name,
+            "nickname": self.nickname,
+            "joined_at": self.joined_at,
+            "is_admin": self.is_admin,
+            "pinned": self.pinned,
+            "mute": self.mute,
+            "dismissed": self.chat.dismissed,
+        }
 
     #统计未读消息数
     def count_unreads(self):

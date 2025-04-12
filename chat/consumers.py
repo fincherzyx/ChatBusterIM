@@ -14,6 +14,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         for chat in chats:
             await self.channel_layer.group_add(f"chat_{chat.id}", self.channel_name)
         await self.accept()
+        await self.get_chat_list()
     
     async def receive(self, text_data):
         if self.user.name == ANONYMOUS_USERNAME:
@@ -25,6 +26,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.send_message(data)
         else:
             await send_ws_error(self, 4004, "Action not found")
+    @sync_to_async
+    def fetch_all(self):
+        chats = ChatManager.fetch_all(self.user)
+        return chats
+    async def get_chat_list(self):
+        try:
+            chats = await self.fetch_all()
+            await send_ws_success(self, 'get_chat_list', chats)
+        except BaseCustomError as e:
+            await send_ws_error(self, e.code, e.message)
 
     @sync_to_async
     def create_message(self, chat_id, content, reply_to=None, file=None, msg_type='text'):

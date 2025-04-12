@@ -56,16 +56,22 @@ def select_message(req: HttpRequest):
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
     )
-    time_start = require(
-        body, "time_start", "float", err_msg= "Missing or error type of [time_start]"
-    )
-    time_end = require(
-        body, "time_end", "float", err_msg= "Missing or error type of [time_end]"
-    )
+    time_start = body.get("time_start", None)
+    time_end = body.get("time_end", get_timestamp())
+    sender_name = body.get("sender", None)
     try:
+        filters = {
+            "created_time__lte": time_end,
+
+        }
+        if time_start is not None:
+            filters["created_time__gte"] = time_start
+        if sender_name is not None:
+            sender = UserManager.get(name=sender_name)
+            filters["sender"] = sender
         user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
-        data = ChatManager.filter_message_for_user(user, chat=chat, created_time__gte=time_start, created_time__lte=time_end, order_by='created_time')
+        data = ChatManager.filter_message_for_user(user, chat=chat, **filters, order_by='created_time')
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
     return request_success({"data":data})
@@ -73,7 +79,7 @@ def select_message(req: HttpRequest):
 @CheckRequire
 def set_chat(req: HttpRequest):
     if req.method != "POST":
-        return BAD_METHODr
+        return BAD_METHOD
     try:
         auth_user = UserManager.get_by_jwt(req)
     except UserError as e:
@@ -174,6 +180,31 @@ def get_group_info(req:HttpRequest):
         user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         data = ChatManager.get_group_info(user=user,chat=chat)
+    except BaseCustomError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    return request_success(data)
+
+@CheckRequire
+def get_chat_info(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    try:
+        auth_user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+    username = require(
+        body, "username", "string", err_msg="Missing or error type of [username]"
+    )
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [name]"
+    )
+    try:
+        user = UserManager.get(name=username)
+        chat = ChatManager.get(id= chat_id)
+        data = ChatManager.get_chat_info(user=user,chat=chat)
     except BaseCustomError as e:
         return request_failed(e.code,e.message, status_code=401)
     return request_success(data)

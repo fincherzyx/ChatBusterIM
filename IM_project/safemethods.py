@@ -69,8 +69,12 @@ class FriendManager:
             FriendProfile.objects.get_or_create(owner= user1, friend = user2)
             FriendProfile.objects.get_or_create(owner= user2, friend = user1)
             chat, created = Chat.objects.get_or_create(name=f"{user1.name} & {user2.name}", chat_type= 'private')
-            ChatParticipant.objects.get_or_create(user=user1, chat=chat)
-            ChatParticipant.objects.get_or_create(user=user2, chat=chat)
+            if not created:
+                chat.dismissed = False
+                chat.save()
+            else:
+                ChatParticipant.objects.create(user=user1, chat=chat)
+                ChatParticipant.objects.create(user=user2, chat=chat)
         else:
             raise FriendError.throw(2002)
         return friend, created
@@ -91,6 +95,10 @@ class FriendManager:
         # 删除双方的 FriendRequest（无论谁是 sender 或 receiver）
         Friend_request.objects.filter(sender=user1, receiver=user2).delete()
         Friend_request.objects.filter(sender=user2, receiver=user1).delete()
+        # 删除聊天
+        chat = ChatManager.get(name = f"{user1.name} & {user2.name}", chat_type= 'private')
+        chat.dismissed = True
+        chat.save()
         return True
     @staticmethod
     def send_request(**kwargs):
@@ -180,8 +188,27 @@ class ChatManager:
             raise ChatError.throw(3010)
         return True
     @staticmethod
+    def fetch_all(user):
+        chat_participants = ChatParticipant.objects.filter(user=user)
+        data=[]
+        for participant in chat_participants:
+            chat_status = participant.serialize()
+            chat = participant.chat
+            chat_message = ChatManager.load_chat_context(user=user, chat=chat, time=get_timestamp(), direction='upwards')
+            chat_status['message'] = chat_message
+            data.append(chat_status)
+
+        return data
+    @staticmethod
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None,created_time=None):
-        ChatManager.user_in_chat(user=sender, chat=chat)#确保用户在聊天中
+        profile = ChatManager.user_in_chat(user=sender, chat=chat)#确保用户在聊天中
+        if msg_type == "notice":
+            if profile.is_admin == MEMBER:
+                raise ChatError.throw(3006)
+            if chat.chat_type != 'group':
+                raise ChatError.throw(3002)
+        if chat.dismissed:
+            raise ChatError.throw(3011)
         if created_time:
             message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type,created_time=created_time)
         else :
@@ -253,6 +280,12 @@ class ChatManager:
         participants = ChatParticipant.objects.filter(chat=chat)
         data['participants'] = [participant.user.serialize() for participant in participants]
         return data
+    
+    @staticmethod #get_chat_info不会包括群聊的参与者等信息，仅包括主要用于首页列表展示的基本信息
+    def get_chat_info(user, chat):
+        user_chat_data = ChatManager.user_in_chat(user=user, chat=chat)
+        data = user_chat_data.serialize()
+        return data
     @staticmethod
     def load_chat_context(user, chat, time, direction= "upwards"):
         ChatManager.user_in_chat(user=user, chat=chat)
@@ -267,7 +300,7 @@ class ChatManager:
             data += ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:10]
             data.sort(key=lambda x: x['created_time']) #防止奇怪的排序错误
         else:
-            raise GeneralError.throw(5001)
+            raise ChatError.throw(3008)
         return data
     @staticmethod
     def group_owner_handover(user, chat, new_owner):
@@ -295,6 +328,30 @@ class ChatManager:
         if user.name == group_info.owner.name:
             raise ChatError.throw(3007)
         ChatParticipant.objects.get(user=user, chat=chat).delete()
+        return
+    @staticmethod
+    def group_remove_participant(user, chat, participant):
+        if chat.chat_type != 'group':
+            raise ChatError.throw(3002)
+        profile1 = ChatManager.user_in_chat(user, chat)
+        profile2 = ChatManager.user_in_chat(participant, chat)
+        if profile1.is_admin <= profile2.is_admin:
+            raise ChatError.throw(3005)
+        ChatParticipant.objects.get(user=participant, chat=chat).delete()
+        return
+    @staticmethod
+    def group_set_admin(user, chat, participant_list):
+        if chat.chat_type != 'group':
+            raise ChatError.throw(3002)
+        profile1 = ChatManager.user_in_chat(user, chat)
+        if profile1.is_admin != OWNER:
+            raise ChatError.throw(3005)
+        profile2=[]
+        for participant in participant_list:
+            profile2.append(ChatManager.user_in_chat(participant, chat))
+        for profile in profile2:
+            profile2.is_admin = ADMIN
+            profile2.save()
         return
 
     
