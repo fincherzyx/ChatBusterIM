@@ -188,6 +188,20 @@ class ChatManager:
             raise ChatError.throw(3010)
         return True
     @staticmethod
+    def check_group_validity(chat):
+        if chat.chat_type != 'group':
+            raise ChatError.throw(3002)
+        if chat.dismissed:
+            raise ChatError.throw(3011)
+        return True
+    @staticmethod
+    def get_group_notice(chat):
+        if chat.chat_type != "group":
+            raise ChatError.throw(3002)
+        Notices = Message.objects.filter(chat=chat, msg_type='notice')
+        data = [notice.serialize() for notice in Notices]
+        return data
+    @staticmethod
     def fetch_all(user):
         chat_participants = ChatParticipant.objects.filter(user=user)
         data=[]
@@ -203,10 +217,9 @@ class ChatManager:
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None,created_time=None):
         profile = ChatManager.user_in_chat(user=sender, chat=chat)#确保用户在聊天中
         if msg_type == "notice":
+            ChatManager.check_group_validity(chat)
             if profile.is_admin == MEMBER:
                 raise ChatError.throw(3006)
-            if chat.chat_type != 'group':
-                raise ChatError.throw(3002)
         if chat.dismissed:
             raise ChatError.throw(3011)
         if created_time:
@@ -273,18 +286,21 @@ class ChatManager:
     @staticmethod
     def get_group_info(user, chat):
         ChatManager.user_in_chat(user=user, chat=chat)
-        if chat.chat_type != 'group':
+        if chat.chat_type != "group":
             raise ChatError.throw(3002)
         group_info = GroupInfo.objects.get(chat=chat)
         data=group_info.serialize()
         participants = ChatParticipant.objects.filter(chat=chat)
         data['participants'] = [participant.user.serialize() for participant in participants]
+        data["notices"]= ChatManager.get_group_notice(chat=chat)
+        data["dismissed"]= chat.dismissed
         return data
     
     @staticmethod #get_chat_info不会包括群聊的参与者等信息，仅包括主要用于首页列表展示的基本信息
     def get_chat_info(user, chat):
         user_chat_data = ChatManager.user_in_chat(user=user, chat=chat)
         data = user_chat_data.serialize()
+        data["dismissed"]= chat.dismissed
         return data
     @staticmethod
     def load_chat_context(user, chat, time, direction= "upwards"):
@@ -304,8 +320,7 @@ class ChatManager:
         return data
     @staticmethod
     def group_owner_handover(user, chat, new_owner):
-        if chat.chat_type != 'group':
-            raise ChatError.throw(3002)
+        ChatManager.check_group_validity(chat)
         user1_settings= ChatManager.user_in_chat(user, chat)
         user2_settings= ChatManager.user_in_chat(new_owner, chat)
         ChatManager.user_in_chat(new_owner, chat)
@@ -321,8 +336,7 @@ class ChatManager:
         return 
     @staticmethod
     def group_quit(user, chat):
-        if chat.chat_type != 'group':
-            raise ChatError.throw(3002)
+        ChatManager.check_group_validity(chat)
         ChatManager.user_in_chat(user, chat)
         group_info = GroupInfo.objects.get(chat=chat)
         if user.name == group_info.owner.name:
@@ -331,27 +345,44 @@ class ChatManager:
         return
     @staticmethod
     def group_remove_participant(user, chat, participant):
-        if chat.chat_type != 'group':
-            raise ChatError.throw(3002)
+        ChatManager.check_group_validity(chat)
         profile1 = ChatManager.user_in_chat(user, chat)
         profile2 = ChatManager.user_in_chat(participant, chat)
         if profile1.is_admin <= profile2.is_admin:
-            raise ChatError.throw(3005)
+            raise ChatError.throw(3006)
         ChatParticipant.objects.get(user=participant, chat=chat).delete()
         return
     @staticmethod
-    def group_set_admin(user, chat, participant_list):
-        if chat.chat_type != 'group':
-            raise ChatError.throw(3002)
+    def group_set_admin(user, chat, participant_list, action):
+        if action not in ['add', 'remove']:
+            raise GeneralError.throw(5001)
+        ChatManager.check_group_validity(chat)
         profile1 = ChatManager.user_in_chat(user, chat)
         if profile1.is_admin != OWNER:
-            raise ChatError.throw(3005)
+            raise ChatError.throw(3006)
         profile2=[]
         for participant in participant_list:
             profile2.append(ChatManager.user_in_chat(participant, chat))
-        for profile in profile2:
-            profile2.is_admin = ADMIN
-            profile2.save()
+        if action == 'add':
+            for profile in profile2:
+                profile.is_admin = max(profile.is_admin, ADMIN)
+                profile.save()
+        elif action == 'remove':
+            for profile in profile2:
+                if profile.is_admin == OWNER:
+                    raise ChatError.throw(3006)
+                profile.is_admin = MEMBER
+                profile.save()
+        return  
+    @staticmethod
+    def group_dismiss(user, chat):
+        ChatManager.check_group_validity(chat)
+        group_info = GroupInfo.objects.get(chat=chat)
+        if user.name != group_info.owner.name:
+            raise ChatError.throw(3006)
+        chat.dismissed = True
+        chat.save()
         return
+
 
     

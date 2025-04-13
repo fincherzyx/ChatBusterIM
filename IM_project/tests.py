@@ -26,7 +26,8 @@ class UserTests(TransactionTestCase):
     # Initializer
     @pytest.mark.django_db
     def setUp(self):
-        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131,group1, msg132,msg133,msg134,msg135,groupinfo1
+        global user1, user2, user3, user4, stranger1, friend1, friend2, friend3, tag1, chat12, chat13,msg131,group1, msg132,msg133,msg134,msg135,groupinfo1,group2
+        global notice_group2,group_dismissed
         user1 = User.objects.create(name="Ashitemaru", password="123456",  email= "ash@ash.com")
         user2 = User.objects.create(name="Ashitemaru2", password="123456", email="ash2@ash.com")
         user3 = User.objects.create(name="Ashitemaru3", password="123456", email="ash3@ash.com")
@@ -45,6 +46,14 @@ class UserTests(TransactionTestCase):
         msg135 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg135",created_time= time0+4)
         tag1 = Tag.objects.create(name="tag1", owner=user1)
         group1 = ChatManager.create_group(name="group1", owner=user1, userlist=[user3,user4])
+        group2 = ChatManager.create_group(name="group2", owner=user1, userlist=[user2,user3])#此组预先添加一些东西，可用来测试。
+        group_dismissed = ChatManager.create_group(name="group_dismissed",owner=user1, userlist=[user2,user3])
+        group_dismissed.dismissed = True
+        group_dismissed.save()
+        notice_group2 = ChatManager.create_message(sender=user1, chat=group2, content="notice_group2", msg_type="notice")
+        profile_user2_group2 = ChatParticipant.objects.get(chat=group2, user=user2)
+        profile_user2_group2.is_admin = ADMIN
+        profile_user2_group2.save()
         groupinfo1 = GroupInfo.objects.get(chat=group1)
         FriendProfile.objects.get(owner=user1, friend=user2).tag.add(tag1)
     # ! Utility functions
@@ -101,7 +110,7 @@ class UserTests(TransactionTestCase):
 
         response = await communicator.receive_json_from()
         assert response['action'] == 'get_chat_list'
-        assert len(response['data']) == 4
+        assert len(response['data']) == 6
         # 断开连接
         await communicator.disconnect()
     @pytest.mark.asyncio
@@ -142,6 +151,160 @@ class UserTests(TransactionTestCase):
         assert response['action'] == 'message_notification'
         assert response['message']['content'] == "Hello, this is a test message!"
         await receiver.disconnect()
+
+        # # 5. 检查用户消息状态
+        # statuses = UserMessageStatus.objects.filter(message=message)
+        # assert statuses.count() == 2  # user1 读了，user2 未读
+        # sender_status = statuses.get(user=user1)
+        # recipient_status = statuses.get(user=user2)
+        # assert sender_status.read_or_not is True
+        # assert recipient_status.read_or_not is False
+
+        await sender.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_notice_success(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user3.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+        receiver = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await receiver.connect()
+        assert connected
+
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": "Hello, this is a group notice!",
+            "msg_type": "notice"
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        _ = await sender.receive_json_from()
+        response = await sender.receive_json_from()
+        assert response['action'] == 'send_message'
+        # # 可选：进一步检查数据库
+        message = await sync_to_async(list)(Message.objects.filter(chat=group1, sender=user1))
+        message = message[0] if message else None
+        assert message is not None
+        assert message.content == "Hello, this is a group notice!"
+
+        _ = await receiver.receive_json_from()
+        response = await receiver.receive_json_from()
+        assert response['action'] == 'message_notification'
+        assert response['message']['content'] == "Hello, this is a group notice!"
+        await receiver.disconnect()
+
+        # # 5. 检查用户消息状态
+        # statuses = UserMessageStatus.objects.filter(message=message)
+        # assert statuses.count() == 2  # user1 读了，user2 未读
+        # sender_status = statuses.get(user=user1)
+        # recipient_status = statuses.get(user=user2)
+        # assert sender_status.read_or_not is True
+        # assert recipient_status.read_or_not is False
+
+        await sender.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_notice_in_private_chat(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(chat12.id),
+            "content": "Hello, this is a group notice!",
+            "msg_type": "notice"
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        _ = await sender.receive_json_from()
+        response = await sender.receive_json_from()
+        assert response['action'] == 'error'
+        assert response["error"]["code"] == 3002
+        # # 可选：进一步检查数据库
+        message = await sync_to_async(list)(Message.objects.filter(chat=chat12, sender=user1))
+        message = message[0] if message else None
+        assert message is None
+
+
+        # # 5. 检查用户消息状态
+        # statuses = UserMessageStatus.objects.filter(message=message)
+        # assert statuses.count() == 2  # user1 读了，user2 未读
+        # sender_status = statuses.get(user=user1)
+        # recipient_status = statuses.get(user=user2)
+        # assert sender_status.read_or_not is True
+        # assert recipient_status.read_or_not is False
+
+        await sender.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_message_in_dismissed_group(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group_dismissed.id),
+            "content": "Hello, this is a group notice!",
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        _ = await sender.receive_json_from()
+        response = await sender.receive_json_from()
+        assert response['action'] == 'error'
+        assert response["error"]["code"] == 3011
+        # # 可选：进一步检查数据库
+        message = await sync_to_async(list)(Message.objects.filter(chat=chat12, sender=user1))
+        message = message[0] if message else None
+        assert message is None
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_notice_not_admin(self):
+        token1 = self.generate_header(user4.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": "Hello, this is a group notice!",
+            "msg_type": "notice"
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        _ = await sender.receive_json_from()
+        response = await sender.receive_json_from()
+        assert response['action'] == 'error'
+        assert response["error"]["code"] == 3006
+        # # 可选：进一步检查数据库
+        message = await sync_to_async(list)(Message.objects.filter(chat=group1, sender=user1))
+        message = message[0] if message else None
+        assert message is None
+
 
         # # 5. 检查用户消息状态
         # statuses = UserMessageStatus.objects.filter(message=message)
@@ -1071,13 +1234,25 @@ class UserTests(TransactionTestCase):
     # * Tests for group info
     def test_get_group_info(self):
         headers = self.generate_header("Ashitemaru")
-        data = {"username":"Ashitemaru","chat_id": str(group1.id)}
+        data = {"username":"Ashitemaru","chat_id": str(group2.id)}
         res = self.client.post("/group/info", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
-        self.assertEqual(res.json()["name"], "group1")
+        self.assertEqual(res.json()["name"], "group2")
+        self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
+        self.assertEqual(res.json()["notices"][0]["content"],"notice_group2")
+        self.assertEqual(len(res.json()["participants"]),3)
+    
+    def test_get_group_info_dismissed(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group_dismissed.id)}
+        res = self.client.post("/group/info", content_type="application/json", **headers, data=json.dumps(data))
+        # self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.json()["name"], "group_dismissed")
         self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
         self.assertEqual(len(res.json()["participants"]),3)
+        self.assertEqual(res.json()["dismissed"],True)
 
     def test_get_group_info_not_in_chat(self):
         headers = self.generate_header("Ashitemaru2")
@@ -1163,6 +1338,13 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/group/handover", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.json()["code"], 3006)
         self.assertEqual(res.status_code, 401)
+    
+    def test_group_owner_handover_but_already_dismissed(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group_dismissed.id),"new_ownername":"Ashitemaru3"}
+        res = self.client.post("/group/handover", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.json()["code"], 3011)
+        self.assertEqual(res.status_code, 401)
 
     def test_group_owner_handover_not_in_chat(self):
         headers = self.generate_header("Ashitemaru")
@@ -1181,6 +1363,13 @@ class UserTests(TransactionTestCase):
         group1.refresh_from_db()
         groupinfo1.refresh_from_db()
         self.assertEqual(len(ChatParticipant.objects.filter(chat=group1)),2)
+    
+    def test_group_quit_already_dismissed(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(group_dismissed.id)}
+        res = self.client.post("/group/quit", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3011)
 
     def test_group_quit_as_owner(self):
         headers = self.generate_header("Ashitemaru")
@@ -1228,4 +1417,140 @@ class UserTests(TransactionTestCase):
         self.assertEqual(FriendManager.are_friends(user4, stranger1), False)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2006)
+    
+    # * Tests for group admin
+    def test_group_set_admin_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id),"admin":"Ashitemaru3", "action":"add"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        profile = ChatParticipant.objects.get(user=user3, chat=group1)
+        self.assertEqual(profile.is_admin, ADMIN)
+    
+    def test_group_set_admin_in_dismissed_group(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group_dismissed.id),"admin":"Ashitemaru3", "action":"add"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3011)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        profile = ChatParticipant.objects.get(user=user3, chat=group_dismissed)
+        self.assertEqual(profile.is_admin, MEMBER)
+
+    def test_group_remove_admin_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group2.id),"admin":"Ashitemaru2", "action":"remove"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group2.refresh_from_db()
+        profile = ChatParticipant.objects.get(user=user2, chat=group2)
+        self.assertEqual(profile.is_admin, MEMBER)
         
+    def test_group_set_admin_not_owner(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(group1.id),"admin":"Ashitemaru3", "action":"add"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3006)
+    
+    def test_group_set_admin_but_already_owner(self): #对于这类数据异常不显式报错，但是不能把群主的优先级改成管理员
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id),"admin":"Ashitemaru", "action":"add"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        profile = ChatParticipant.objects.get(user=user1, chat=group1)
+        self.assertEqual(profile.is_admin, OWNER)
+    
+    def test_group_set_admin_not_in_chat(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id),"admin":"Ashitemaru2", "action":"add"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3001)
+    
+    def test_group_set_admin_unknown_action(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id),"admin":"Ashitemaru2", "action":"unknown"}
+        res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 5001)
+
+    # Tests for group remove participants
+    def test_group_remove_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id),"user_to_remove":"Ashitemaru3"}
+        res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group1.refresh_from_db()
+        try:
+           profile = ChatParticipant.objects.get(user=user3, chat=group1)
+           raise AssertionError("User should have been removed from the group")
+        except ChatParticipant.DoesNotExist:
+            pass
+
+    def test_group_remove_already_dismissed(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group_dismissed.id),"user_to_remove":"Ashitemaru3"}
+        res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3011)
+
+    def test_group_remove_by_admin(self):
+        headers = self.generate_header("Ashitemaru2")
+        data = {"username":"Ashitemaru2","chat_id": str(group2.id),"user_to_remove":"Ashitemaru3"}
+        res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group1.refresh_from_db()
+        try:
+           profile = ChatParticipant.objects.get(user=user3, chat=group2)
+           raise AssertionError("User should have been removed from the group")
+        except ChatParticipant.DoesNotExist:
+            pass
+    def test_group_remove_admin_try_to_remove_owner(self):
+        headers = self.generate_header("Ashitemaru2")
+        data = {"username":"Ashitemaru2","chat_id": str(group2.id),"user_to_remove":"Ashitemaru"}
+        res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3006)
+    
+    def test_group_remove_not_in_group(self):
+        headers = self.generate_header("Ashitemaru3")
+        data = {"username":"Ashitemaru3","chat_id": str(group1.id),"user_to_remove":"Ashitemaru2"}
+        res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3001)
+    
+    # * Tests for group dismiss
+    def test_group_dismiss_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"username":"Ashitemaru","chat_id": str(group1.id)}
+        res = self.client.post("/group/dismiss", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        group1.refresh_from_db()
+        groupinfo1.refresh_from_db()
+        self.assertEqual(group1.dismissed, True)
+        # 测试：应该不再能发送消息
+        try:
+            ChatManager.create_message(user1, group1, "test")
+        except BaseCustomError as e:
+            self.assertEqual(e.code, 3011)
+        # 测试：应该依然能进行其他操作
+        ChatManager.user_in_chat(user1, group1)
+
+    def test_group_dismiss_not_owner(self):
+        headers = self.generate_header("Ashitemaru2")
+        data = {"username":"Ashitemaru2","chat_id": str(group2.id)}
+        res = self.client.post("/group/dismiss", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 3006)
