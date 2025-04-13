@@ -10,4 +10,5 @@ urlpatterns=[
     path("group/info", views.get_group_info),
     path("group/handover",views.group_owner_handover),
     path("group/quit",views.group_quit),
+    path("upload", views.upload_file),
 ]

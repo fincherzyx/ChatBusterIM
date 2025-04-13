@@ -318,7 +318,7 @@ def get_tag(req:HttpRequest):
     return request_success(result)
 
         
-# @CheckRequire
+@CheckRequire
 def update_avatar(req:HttpRequest,user:User):
     avatar_file = req.FILES.get("avatar")
     if not avatar_file:
@@ -326,8 +326,9 @@ def update_avatar(req:HttpRequest,user:User):
     if avatar_file.size > 1e4:  # 10 kB
         return request_failed(10, "Avatar file too large", status_code=401)
     filename = f"avatar_{user.id}"
-    file_path = "avatar/"+filename
+    file_path = f"avatar/{filename}"
+    print("file_path",file_path)
     if default_storage.exists(file_path):
         default_storage.delete(file_path)
-    file_path = default_storage.save(file_path, avatar_file)
-    return filename
+    default_storage.save(file_path, avatar_file)
+    return file_path
