@@ -213,40 +213,18 @@ def init_tag(req:HttpRequest):
         user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+    tag = require(
+        body, "tag", "string", err_msg="Missing or error type of [tag]"
+    )
+    tag_users = require(
+        body, "users", "list", err_msg="Missing or error type of [tag_users]"
+    )
+    action = require(
+        body, "action", "string", err_msg="Missing or error type of [action]"
+    )
     try:
-        body = json.loads(req.body.decode("utf-8"))
-        tag = require(
-            body, "tag", "string", err_msg="Missing or error type of [tag]"
-        )
-        if len(tag) > 10:
-            return request_failed(9,"Tag too long", status_code=401)
-        if len(tag) < 1:
-            return request_failed(9,"Tag too short", status_code=401)
-        tag_users = require(
-            body, "users", "list", err_msg="Missing or error type of [tag_users]"
-        )
-        action = require(
-            body, "action", "string", err_msg="Missing or error type of [action]"
-        )
-        try:
-            tag_users = [UserManager.get(name=user) for user in tag_users]
-        except UserError as e:
-            return request_failed(e.code, e.message, status_code=401)
-        tag_friendship = []
-        for tag_user in tag_users:
-            if not FriendManager.are_friends(user, tag_user):
-                return request_failed(8,"Not Friend yet", status_code=401)
-            tag_friendship.append(Friend.objects.get(user1=user, user2=tag_user))
-        thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
-        if (not created) and action == "create":
-            return request_failed(10,"Tag already exists", status_code=401)
-        if action == "update":
-            thetag.delete()
-            Tag.objects.create(owner=user, name=tag)
-        for tag_user in tag_users:
-            profile = FriendProfile.objects.get(owner=user, friend=tag_user)
-            profile.tag.add(Tag.objects.get(owner=user, name=tag))
-            profile.save()
+        FriendManager.set_tag(user=user,userlist=tag_users,action=action,tag=tag)
         return request_success()
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
@@ -266,6 +244,7 @@ def get_tag(req:HttpRequest):
         result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
     return request_success(result)
 
+        
 @CheckRequire
 def update_avatar(req:HttpRequest,user:User):
     avatar_file = req.FILES.get("avatar")
@@ -274,8 +253,9 @@ def update_avatar(req:HttpRequest,user:User):
     if avatar_file.size > 1e4:  # 10 kB
         return request_failed(10, "Avatar file too large", status_code=401)
     filename = f"avatar_{user.id}"
-    file_path = "avatar/"+filename
+    file_path = f"avatar/{filename}"
+    print("file_path",file_path)
     if default_storage.exists(file_path):
         default_storage.delete(file_path)
-    file_path = default_storage.save(file_path, avatar_file)
-    return filename
+    default_storage.save(file_path, avatar_file)
+    return file_path

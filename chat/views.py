@@ -1,7 +1,9 @@
 import json
 import re
 import django
+import os
 from django.contrib.auth import logout as django_logout
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.core.files.storage import default_storage
 
@@ -40,7 +42,7 @@ def delete_message(req: HttpRequest):
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
     return request_success()
-    
+
 @CheckRequire
 def select_message(req: HttpRequest):
     if req.method != "POST":
@@ -331,3 +333,21 @@ def group_dismiss(req:HttpRequest):
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
     return request_success()
+
+@CheckRequire
+def upload_file(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    file = req.FILES.get('file')
+    if not file:
+        return request_failed(5002, GeneralError.ERROR_CODES[5002], status_code=401)
+    filename = f"{user.id}_{get_timestamp()}_{file.name}"
+    file_path = f"uploads/{filename}"
+    default_storage.save(file_path, file)
+    return request_success({"url":f"{settings.MEDIA_URL}{file_path}"})

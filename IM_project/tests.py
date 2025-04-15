@@ -1,6 +1,7 @@
 import random
 from wsgiref import headers
 from django.test import TestCase, Client, TransactionTestCase
+from IM_project.settings import MEDIA_ROOT
 from user.models import *
 from chat.models import *
 import datetime
@@ -11,7 +12,7 @@ import json
 import base64
 from asgiref.sync import sync_to_async
 from utils.utils_constant import ANONYMOUS_USERNAME
-from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode
+from utils.utils_jwt import EXPIRE_IN_SECONDS, SALT, b64url_encode, check_jwt_token
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
 from IM_project.asgi import application
@@ -20,6 +21,7 @@ import pytest
 import os
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files.storage import default_storage
 
 class UserTests(TransactionTestCase):
     # Create your tests here.
@@ -126,7 +128,6 @@ class UserTests(TransactionTestCase):
         receiver = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
         connected, _ = await receiver.connect()
         assert connected
-
 
         # 3. 发送消息请求
         payload = {
@@ -356,7 +357,6 @@ class UserTests(TransactionTestCase):
         receiver = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
         connected, _ = await receiver.connect()
         assert connected
-
 
         # 3. 发送消息请求
         payload = {
@@ -687,7 +687,7 @@ class UserTests(TransactionTestCase):
         # 断开 WebSocket 连接
         await sender_ws.disconnect()
         await receiver_ws.disconnect()
-    
+
     @pytest.mark.asyncio
     @pytest.mark.django_db
     async def test_send_friend_request_2(self):
@@ -701,8 +701,6 @@ class UserTests(TransactionTestCase):
         sender_ws = WebsocketCommunicator(application,f"/ws/friend/?token={token1}")
         connected, _ = await sender_ws.connect()
         assert connected
-
-        
 
         # 发送者 (user1) 发送好友请求
         await sender_ws.send_json_to({
@@ -1052,13 +1050,13 @@ class UserTests(TransactionTestCase):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"tag1", "users": ["Ashitemaru2","Ashitemaru3"],"action":"create"}
         res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
-        self.assertEqual(res.json()["code"], 10)
+        self.assertEqual(res.json()["code"], 2008)
         self.assertEqual(res.status_code, 401)
     def test_init_tag_user_not_friends(self):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"stranger", "users": ["stranger1","Ashitemaru3"],"action":"create"}
         res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
-        self.assertEqual(res.json()["code"], 8)
+        self.assertEqual(res.json()["code"], 2006)
         self.assertEqual(res.status_code, 401)
     def test_init_tag_user_not_exists(self):
         headers = self.generate_header("Ashitemaru")
@@ -1087,17 +1085,19 @@ class UserTests(TransactionTestCase):
         self.assertEqual(os.path.exists(file_path), True)
 
     def test_register_new_user_with_avatar(self):
-        # Create a temporary image file
         avatar = SimpleUploadedFile(
             "avatar.png", b"fake-image-data", content_type="image/png"
         )
         data = {"username": "NewUserWithAvatar", "password": "123456", "email": "new@mail.com"}
         response = self.client.post(
             "/register",
-            data={**data, "avatar": avatar},  # 将文件放在 data 中即可，Django 会识别
-            format="multipart",  # 关键点：告诉 test client 这是 multipart/form-data
+            data={**data, "avatar": avatar},
+            format="multipart", 
         )
         self.assertEqual(response.status_code, 200)
+        user = UserManager.get(name = "NewUserWithAvatar")
+        print(MEDIA_ROOT + user.avatar.url[6:])
+        default_storage.delete(MEDIA_ROOT + user.avatar.url[6:])
 
     def test_register_new_user_with_avatar_too_large(self):
         avatar = SimpleUploadedFile(
@@ -1110,8 +1110,8 @@ class UserTests(TransactionTestCase):
         }
         response = self.client.post(
             "/register",
-            data={**data, "avatar": avatar},  # 将文件放在 data 中即可，Django 会识别
-            format="multipart",  # 关键点：告诉 test client 这是 multipart/form-data
+            data={**data, "avatar": avatar},
+            format="multipart", 
         )
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["code"], 10)
@@ -1322,7 +1322,7 @@ class UserTests(TransactionTestCase):
         group1.refresh_from_db()
         groupinfo1.refresh_from_db()
         self.assertEqual(group1.group_info.owner.name, "Ashitemaru3")
-        #下面是反向交接
+        # 下面是反向交接
         headers = self.generate_header("Ashitemaru3")
         data = {"username":"Ashitemaru3","chat_id": str(group1.id),"new_ownername":"Ashitemaru"}
         res = self.client.post("/group/handover", content_type="application/json", **headers, data=json.dumps(data))
@@ -1554,3 +1554,15 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/group/dismiss", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3006)
+
+    def test_upload_files(self):
+        file = SimpleUploadedFile(
+            "test.txt", b"Hello, world!", content_type="text/plain"
+        )
+        data = {"file": file}
+        headers = self.generate_header("Ashitemaru")
+        res = self.client.post("/upload", data=data, format="multipart", **headers)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertTrue(res.json()["url"].endswith("test.txt"))
+        default_storage.delete(MEDIA_ROOT + res.json()["url"][6:])

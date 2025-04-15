@@ -151,6 +151,30 @@ class FriendManager:
                 raise FriendError.throw(2005)
         except Friend_request.DoesNotExist:
             raise FriendError.throw(2004)
+    
+    @staticmethod
+    def set_tag(tag, userlist, action, user):
+        if (len(tag) > 10) or (len(tag)<1):
+            raise FriendError.throw(2007)
+        if action not in ["create","update"]:
+            raise GeneralError.throw(5001)
+        users = []
+        for username in userlist:
+            tag_user = UserManager.get(name=username)
+            if not FriendManager.are_friends(tag_user,user):
+                raise FriendError.throw(2006)
+            users.append(tag_user)
+        thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+        if (not created) and action == "create":
+            raise FriendError.throw(2008)
+        if action == "update":
+            thetag.delete()
+            Tag.objects.create(owner=user, name=tag)
+        for tag_user in users:
+            profile = FriendProfile.objects.get(owner=user, friend=tag_user)
+            profile.tag.add(Tag.objects.get(owner=user, name=tag))
+            profile.save()
+
 class ChatManager:
     @staticmethod
     def get(**kwargs):

@@ -33,6 +33,8 @@ class FriendError(BaseCustomError):
         2004: "Friend request not found",
         2005: "Invalid request status",
         2006: "Users are not friends",
+        2007: "Tag length not valid",
+        2008: "Tag already exists",
     }
     @classmethod
     def throw(cls, code):
@@ -63,6 +65,7 @@ class ChatError(BaseCustomError):
 class GeneralError(BaseCustomError):
     ERROR_CODES = {
         5001: "Wrong Option",
+        5002: "File not found",
     }
     @classmethod
     def throw(cls, code):

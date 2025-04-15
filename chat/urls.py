@@ -13,5 +13,6 @@ urlpatterns=[
     path("group/quit",views.group_quit),
     path("group/admin",views.group_set_admin),
     path("group/remove",views.group_remove_participant),
-    path("group/dismiss",views.group_dismiss)
+    path("group/dismiss",views.group_dismiss),
+    path("upload", views.upload_file),
 ]
