@@ -20,7 +20,6 @@ class FriendConsumer(AsyncWebsocketConsumer):
         data = json.loads(text_data)
         print(data)
         action = data.get('action')
-
         if action == 'send_friend_request':
             await self.send_friend_request(data)
         elif action== 'accept_friend_request':
@@ -53,14 +52,9 @@ class FriendConsumer(AsyncWebsocketConsumer):
     async def friend_request_notification(self, event):
         data = {"user":event["broadcastby"],"message":event["message"]}
         await send_ws_success(self, 'friend_request', data)
-    @sync_to_async
-    def fetch_request(self):
-        request_receive = Friend_request.objects.filter(receiver=self.user)
-        request_send = Friend_request.objects.filter(sender= self.user)
-        return {"receive":[fr.sender.serialize() for fr in request_receive],
-                "send":[fr.receiver.serialize() for fr in request_send]}
+
     async def get_friend_request(self):
-        request = await self.fetch_request()
+        request = await sync_to_async(FriendManager.fetch_request)(self.user)
         await send_ws_success(self,'get_friend_request',request)
 
     @sync_to_async

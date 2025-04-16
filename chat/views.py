@@ -25,18 +25,14 @@ def delete_message(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     message_id = require(
         body, "message_id", "string", err_msg= "Missing or error type of [message_id]"
     )
     try:
-        user = UserManager.get(name=username)
         message = ChatManager.get_message(id= message_id)
         ChatManager.delete_message(user=user, message=message)
     except BaseCustomError as e:
@@ -48,13 +44,10 @@ def select_message(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
     )
@@ -71,7 +64,6 @@ def select_message(req: HttpRequest):
         if sender_name is not None:
             sender = UserManager.get(name=sender_name)
             filters["sender"] = sender
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         data = ChatManager.filter_message_for_user(user, chat=chat, **filters, order_by='created_time')
     except BaseCustomError as e:
@@ -83,13 +75,10 @@ def set_chat(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
     )
@@ -97,7 +86,6 @@ def set_chat(req: HttpRequest):
     pinned = body.get("pinned", None)
     nickname = body.get("nickname", None)
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         ChatManager.set_chatstatus(user=user, chat=chat, mute=mute, pinned=pinned, nickname=nickname)
     except BaseCustomError as e:
@@ -108,13 +96,10 @@ def load_message(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [chat_id]"
     )
@@ -125,7 +110,6 @@ def load_message(req:HttpRequest):
         body, "time", "float", err_msg= "Missing or error type of [time_bound]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         data = ChatManager.load_chat_context(user=user,chat=chat, time=time_bound, direction=direction)
     except BaseCustomError as e:
@@ -137,13 +121,10 @@ def create_group(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    ownername = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     name = require(
         body, "name", "string", err_msg= "Missing or error type of [name]"
     )
@@ -153,9 +134,8 @@ def create_group(req: HttpRequest):
     userlist=[]
     try:
         for username in usernamelist:
-            user = UserManager.get(name=username)
-            userlist.append(user)
-        user = UserManager.get(name=ownername)
+            users = UserManager.get(name=username)
+            userlist.append(users)
         chat = ChatManager.create_group(owner=user, name=name, userlist=userlist)
     except BaseCustomError as e:
         return request_failed(e.code,e.message, status_code=401)
@@ -168,18 +148,14 @@ def get_group_info(req:HttpRequest):
 
     # Get the token from the request header
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         data = ChatManager.get_group_info(user=user,chat=chat)
     except BaseCustomError as e:
@@ -193,18 +169,14 @@ def get_chat_info(req:HttpRequest):
 
     # Get the token from the request header
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         data = ChatManager.get_chat_info(user=user,chat=chat)
     except BaseCustomError as e:
@@ -215,13 +187,10 @@ def group_owner_handover(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
@@ -229,7 +198,6 @@ def group_owner_handover(req:HttpRequest):
         body, "new_ownername", "string", err_msg= "Missing or error type of [new_ownername]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         new_owner = UserManager.get(name=new_ownername)
         ChatManager.group_owner_handover(user=user,chat=chat,new_owner=new_owner)
@@ -242,18 +210,14 @@ def group_quit(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         ChatManager.group_quit(user=user,chat=chat)
     except BaseCustomError as e:
@@ -263,13 +227,10 @@ def group_set_admin(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
@@ -280,24 +241,21 @@ def group_set_admin(req:HttpRequest):
         body, "action", "string", err_msg= "Missing or error type of [action]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         new_admin = UserManager.get(name=new_adminname)
         ChatManager.group_set_admin(user=user,chat=chat,participant_list=[new_admin],action= action)
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
     return request_success()
+
 def group_remove_participant(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
@@ -305,29 +263,25 @@ def group_remove_participant(req:HttpRequest):
         body, "user_to_remove", "string", err_msg= "Missing or error type of [user_to_remove]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         user_to_remove= UserManager.get(name=user_to_remove)
         ChatManager.group_remove_participant(user=user,chat=chat,participant= user_to_remove)
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
     return request_success()
+
 def group_dismiss(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
     try:
-        auth_user = UserManager.get_by_jwt(req)
+        user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     body = json.loads(req.body.decode("utf-8"))
-    username = require(
-        body, "username", "string", err_msg="Missing or error type of [username]"
-    )
     chat_id = require(
         body, "chat_id", "string", err_msg= "Missing or error type of [name]"
     )
     try:
-        user = UserManager.get(name=username)
         chat = ChatManager.get(id= chat_id)
         ChatManager.group_dismiss(user=user,chat=chat)
     except BaseCustomError as e:

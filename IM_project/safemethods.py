@@ -151,6 +151,20 @@ class FriendManager:
                 raise FriendError.throw(2005)
         except Friend_request.DoesNotExist:
             raise FriendError.throw(2004)
+    @staticmethod
+    def fetch_request(user):
+        try:
+            request_receive = Friend_request.objects.filter(receiver=user,status= "ongoing")
+            request_send = Friend_request.objects.filter(sender= user,status = "ongoing")
+            request_receive_closed = Friend_request.objects.filter(receiver=user,status__in=["accepted","rejected"])
+            request_send_closed = Friend_request.objects.filter(sender=user,status__in=["rejected","accepted"])
+            return {"receive":[fr.sender.serialize() for fr in request_receive],
+                    "send":[fr.receiver.serialize() for fr in request_send],
+                    "receive_closed":[{"user":fr.sender.serialize(),"status":fr.status}for fr in request_receive_closed],
+                    "send_closed":[{"user":fr.sender.serialize(),"status":fr.status}for fr in request_send_closed],
+                    }
+        except:
+            GeneralError.throw(5003)
     
     @staticmethod
     def set_tag(tag, userlist, action, user):
