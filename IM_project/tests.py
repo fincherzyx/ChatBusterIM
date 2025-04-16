@@ -176,7 +176,6 @@ class UserTests(TransactionTestCase):
         connected, _ = await receiver.connect()
         assert connected
 
-
         # 3. 发送消息请求
         payload = {
             "action": "send_message",
@@ -220,7 +219,6 @@ class UserTests(TransactionTestCase):
         connected, _ = await sender.connect()
         assert connected
 
-
         # 3. 发送消息请求
         payload = {
             "action": "send_message",
@@ -240,7 +238,6 @@ class UserTests(TransactionTestCase):
         message = message[0] if message else None
         assert message is None
 
-
         # # 5. 检查用户消息状态
         # statuses = UserMessageStatus.objects.filter(message=message)
         # assert statuses.count() == 2  # user1 读了，user2 未读
@@ -258,7 +255,6 @@ class UserTests(TransactionTestCase):
         sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
         connected, _ = await sender.connect()
         assert connected
-
 
         # 3. 发送消息请求
         payload = {
@@ -286,7 +282,6 @@ class UserTests(TransactionTestCase):
         connected, _ = await sender.connect()
         assert connected
 
-
         # 3. 发送消息请求
         payload = {
             "action": "send_message",
@@ -306,7 +301,6 @@ class UserTests(TransactionTestCase):
         message = message[0] if message else None
         assert message is None
 
-
         # # 5. 检查用户消息状态
         # statuses = UserMessageStatus.objects.filter(message=message)
         # assert statuses.count() == 2  # user1 读了，user2 未读
@@ -324,7 +318,6 @@ class UserTests(TransactionTestCase):
         sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
         connected, _ = await sender.connect()
         assert connected
-
 
         # 3. 发送消息请求
         payload = {
@@ -413,7 +406,6 @@ class UserTests(TransactionTestCase):
         connected, _ = await receiver.connect()
         assert connected
 
-
         # 3. 发送消息请求
         payload = {
             "action": "send_message",
@@ -430,7 +422,7 @@ class UserTests(TransactionTestCase):
         assert response["error"]["code"] == 3010
 
         await sender.disconnect()
-    
+
     @pytest.mark.asyncio
     @pytest.mark.django_db
     async def test_send_friend_request_illegal_auth(self):
@@ -599,7 +591,6 @@ class UserTests(TransactionTestCase):
         assert response['error']['code'] ==2001
         assert response['error']['message']=="Cannot add yourself as friend"
         assert await sync_to_async(Friend_request.objects.filter(sender=user1, receiver=user1).exists)() is False
-        
 
         # 断开连接
         await communicator.disconnect()
@@ -724,7 +715,7 @@ class UserTests(TransactionTestCase):
         notification = await receiver_ws.receive_json_from()
         assert notification['status'] == 'success'
         assert len(notification['data']['receive'])==1
-       #===================测试：发送接受后，对方断线重连============================
+        # ===================测试：发送接受后，对方断线重连============================
         await receiver_ws.send_json_to({
             'action': 'accept_friend_request',
             'sender_id': user1.id
@@ -941,7 +932,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/login", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 1001)
-    
+
     def test_login_illegal_method(self):
         res = self.client.get("/login")
         self.assertEqual(res.status_code, 405)
@@ -1093,7 +1084,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["tag1"][0]["username"], "Ashitemaru2")
-    
+
     # * Tests for multimedia
     def test_image(self):
         file_path = os.path.join(settings.AVATAR_ROOT, "default.png")
@@ -1111,7 +1102,6 @@ class UserTests(TransactionTestCase):
         )
         self.assertEqual(response.status_code, 200)
         user = UserManager.get(name = "NewUserWithAvatar")
-        print(MEDIA_ROOT + user.avatar.url[6:])
         default_storage.delete(MEDIA_ROOT + user.avatar.url[6:])
 
     def test_register_new_user_with_avatar_too_large(self):
@@ -1129,7 +1119,61 @@ class UserTests(TransactionTestCase):
             format="multipart", 
         )
         self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json()["code"], 10)
+        self.assertEqual(response.json()["code"], 5004)
+
+    def test_account_user_not_exist_with_avatar(self):
+        avatar = SimpleUploadedFile(
+            "avatar.png", b"fake-image-data", content_type="image/png"
+        )
+        headers = self.generate_header("NonExistingUser")
+        data = {"username": "NewUser", "newpassword": "123333", "email": "Ash@ash.com"}
+        res = self.client.post(
+            "/account",
+            **headers,
+            data={**data, "avatar": avatar},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 1005)
+
+    def test_account_user_exist_with_avatar(self):
+        avatar = SimpleUploadedFile(
+            "avatar.png", b"fake-image-data", content_type="image/png"
+        )
+        headers = self.generate_header("Ashitemaru")
+        data = {
+            "username": "Ashitemaru",
+            "newpassword": "123456",
+            "email": "new@mail.com",
+        }
+        res = self.client.post(
+            "/account",
+            **headers,
+            data={**data, "avatar": avatar},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 200)
+        user = UserManager.get(name = "Ashitemaru")
+        default_storage.delete(MEDIA_ROOT + user.avatar.url[6:])
+
+    def test_account_user_exist_with_avatar_too_large(self):
+        avatar = SimpleUploadedFile(
+            "avatar.png", b"fake-image-data" * 10000, content_type="image/png"
+        )
+        headers = self.generate_header("Ashitemaru")
+        data = {
+            "username": "Ashitemaru",
+            "newpassword": "123456",
+            "email": "new@mail.com",
+        }
+        res = self.client.post(
+            "/account",
+            **headers,
+            data={**data, "avatar": avatar},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 5004)
 
     # * Tests for message delete
     def test_delete_message_success(self):
@@ -1142,14 +1186,14 @@ class UserTests(TransactionTestCase):
         profile2 = UserMessageStatus.objects.get(user=user3, message=msg131)
         self.assertEqual(profile1.visible_or_not, True)
         self.assertEqual(profile2.visible_or_not, False)
-    
+
     def test_delete_message_not_available(self):
         headers = self.generate_header("Ashitemaru2")
         data = {"message_id": str(msg131.id)}
         res = self.client.post("/msg/delete", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3010)
-    
+
     def test_delete_message_not_exists(self):
         headers = self.generate_header("Ashitemaru2")
         data = {"message_id": str(msg131.id)+"pseudo"}
@@ -1167,7 +1211,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(len(res.json()["data"]), 2)
         self.assertEqual(res.json()["data"][0]["content"], "msg131")
-    
+
     def test_select_message_by_sender(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"chat_id": str(chat13.id),"time_start":msg131.created_time-1, 
@@ -1185,7 +1229,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/msg/select", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3001)
-    
+
     # * Tests for chat set
     def test_set_chat_mute_success(self):
         headers = self.generate_header("Ashitemaru3")
@@ -1195,14 +1239,14 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         chatstatus = ChatParticipant.objects.get(user = user3, chat = chat13)
         self.assertEqual(chatstatus.mute, True)
-    
+
     def test_set_chat_mute_user_not_in_chat(self):
         headers = self.generate_header("Ashitemaru2")
         data = {"chat_id": str(chat13.id),"mute":True}
         res = self.client.post("/chat/set", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3001)
-    
+
     def test_set_chat_pinned_success(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"chat_id": str(chat13.id),"pinned":True}
@@ -1238,7 +1282,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/group/create", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2006)
-    
+
     def test_create_chat_include_oneself_in_userlist(self):
         headers = self.generate_header("Ashitemaru")
         data = {"username":"Ashitemaru","name":"test_chat", "userlist":["Ashitemaru","Ashitemaru3"]}
@@ -1257,7 +1301,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
         self.assertEqual(res.json()["notices"][0]["content"],"notice_group2")
         self.assertEqual(len(res.json()["participants"]),3)
-    
+
     def test_get_group_info_dismissed(self):
         headers = self.generate_header("Ashitemaru")
         data = {"chat_id": str(group_dismissed.id)}
@@ -1291,7 +1335,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(res.json()["name"], chat13.name)
-    
+
     # * Tests for chat load
     def test_chat_load_upwards_success(self):
         headers = self.generate_header("Ashitemaru3")
@@ -1308,7 +1352,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/chat/load", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3001)
-    
+
     def test_chat_load_downwards_success(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"chat_id": str(chat13.id),"time": str(msg132.created_time),"direction":"downwards"}
@@ -1353,7 +1397,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/group/handover", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.json()["code"], 3006)
         self.assertEqual(res.status_code, 401)
-    
+
     def test_group_owner_handover_but_already_dismissed(self):
         headers = self.generate_header("Ashitemaru")
         data = {"chat_id": str(group_dismissed.id),"new_ownername":"Ashitemaru3"}
@@ -1378,7 +1422,7 @@ class UserTests(TransactionTestCase):
         group1.refresh_from_db()
         groupinfo1.refresh_from_db()
         self.assertEqual(len(ChatParticipant.objects.filter(chat=group1)),2)
-    
+
     def test_group_quit_already_dismissed(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"chat_id": str(group_dismissed.id)}
@@ -1399,7 +1443,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/group/quit", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3001)
-    
+
     # * Tests for friend delete
     def test_friend_delete_success(self):
         headers = self.generate_header("Ashitemaru")
@@ -1432,7 +1476,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(FriendManager.are_friends(user4, stranger1), False)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 2006)
-    
+
     # * Tests for group admin
     def test_group_set_admin_success(self):
         headers = self.generate_header("Ashitemaru")
@@ -1444,7 +1488,7 @@ class UserTests(TransactionTestCase):
         groupinfo1.refresh_from_db()
         profile = ChatParticipant.objects.get(user=user3, chat=group1)
         self.assertEqual(profile.is_admin, ADMIN)
-    
+
     def test_group_set_admin_in_dismissed_group(self):
         headers = self.generate_header("Ashitemaru")
         data = {"chat_id": str(group_dismissed.id),"admin":"Ashitemaru3", "action":"add"}
@@ -1465,14 +1509,14 @@ class UserTests(TransactionTestCase):
         group2.refresh_from_db()
         profile = ChatParticipant.objects.get(user=user2, chat=group2)
         self.assertEqual(profile.is_admin, MEMBER)
-        
+
     def test_group_set_admin_not_owner(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"chat_id": str(group1.id),"admin":"Ashitemaru3", "action":"add"}
         res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3006)
-    
+
     def test_group_set_admin_but_already_owner(self): #对于这类数据异常不显式报错，但是不能把群主的优先级改成管理员
         headers = self.generate_header("Ashitemaru")
         data = {"chat_id": str(group1.id),"admin":"Ashitemaru", "action":"add"}
@@ -1483,14 +1527,14 @@ class UserTests(TransactionTestCase):
         groupinfo1.refresh_from_db()
         profile = ChatParticipant.objects.get(user=user1, chat=group1)
         self.assertEqual(profile.is_admin, OWNER)
-    
+
     def test_group_set_admin_not_in_chat(self):
         headers = self.generate_header("Ashitemaru")
         data = {"chat_id": str(group1.id),"admin":"Ashitemaru2", "action":"add"}
         res = self.client.post("/group/admin", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3001)
-    
+
     def test_group_set_admin_unknown_action(self):
         headers = self.generate_header("Ashitemaru")
         data = {"chat_id": str(group1.id),"admin":"Ashitemaru2", "action":"unknown"}
@@ -1507,8 +1551,8 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         group1.refresh_from_db()
         try:
-           profile = ChatParticipant.objects.get(user=user3, chat=group1)
-           raise AssertionError("User should have been removed from the group")
+            profile = ChatParticipant.objects.get(user=user3, chat=group1)
+            raise AssertionError("User should have been removed from the group")
         except ChatParticipant.DoesNotExist:
             pass
 
@@ -1527,8 +1571,8 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         group1.refresh_from_db()
         try:
-           profile = ChatParticipant.objects.get(user=user3, chat=group2)
-           raise AssertionError("User should have been removed from the group")
+            profile = ChatParticipant.objects.get(user=user3, chat=group2)
+            raise AssertionError("User should have been removed from the group")
         except ChatParticipant.DoesNotExist:
             pass
     def test_group_remove_admin_try_to_remove_owner(self):
@@ -1537,14 +1581,14 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3006)
-    
+
     def test_group_remove_not_in_group(self):
         headers = self.generate_header("Ashitemaru3")
         data = {"chat_id": str(group1.id),"user_to_remove":"Ashitemaru2"}
         res = self.client.post("/group/remove", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 3001)
-    
+
     # * Tests for group dismiss
     def test_group_dismiss_success(self):
         headers = self.generate_header("Ashitemaru")
