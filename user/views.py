@@ -54,10 +54,10 @@ def register(req: HttpRequest):
             user = UserManager.create(name=username, password=password,email= email)
         except UserError as e:
             return request_failed(e.code, e.message, status_code=400)
-        ret = update_avatar(req,user)
-        if type(ret) == JsonResponse:
-            return ret
-        user.avatar = ret
+        try:
+            user.avatar = update_avatar(req, user)
+        except BaseCustomError as e:
+            return request_failed(e.code, e.message, status_code=401)
         user.save()
         return request_success({"token": generate_jwt_token(username)})
 
@@ -81,7 +81,7 @@ def login(req: HttpRequest):
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
 
-#logout
+# logout
 def logout(req: HttpRequest):
     django_logout(req)
     return request_success()
@@ -107,7 +107,7 @@ def info(req: HttpRequest):
         return request_success({"User":user.serialize()})
     except UserError as e:
         return request_failed(e.code, e.message, status_code=401)
-    
+
 @CheckRequire
 def search(req: HttpRequest):
     if req.method != "POST":
@@ -152,7 +152,10 @@ def account(req: HttpRequest):
         user = UserManager.get_by_jwt(req)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
-    body = json.loads(req.body.decode("utf-8"))
+    if req.content_type == "application/json":
+        body = json.loads(req.body.decode("utf-8"))
+    else:
+        body = req.POST
     username = require(
         body, "username", "string", err_msg="Missing or error type of [username]"
     )
@@ -167,11 +170,15 @@ def account(req: HttpRequest):
             user.password = newpwd
         user.name= username
         user.email= email
+        try:
+            user.avatar = update_avatar(req, user)
+        except BaseCustomError as e:
+            return request_failed(e.code, e.message, status_code=401)
         user.save()
         return request_success({"token": generate_jwt_token(user.name)})
     except UserError as e:
         return request_failed(e.code, e.message, status_code=401)
-    
+
 @CheckRequire   
 def friendlist(req: HttpRequest):
     if req.method != "POST":
@@ -182,7 +189,7 @@ def friendlist(req: HttpRequest):
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     return request_success({"friendlist":user.friendlist()})
-    
+
 @CheckRequire
 def delete_friend(req:HttpRequest):
     if req.method != "POST":
@@ -228,7 +235,7 @@ def init_tag(req:HttpRequest):
         return request_success()
     except BaseCustomError as e:
         return request_failed(e.code, e.message, status_code=401)
-    
+
 @CheckRequire
 def get_tag(req:HttpRequest):
     if req.method != "POST":
@@ -244,14 +251,13 @@ def get_tag(req:HttpRequest):
         result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
     return request_success(result)
 
-        
-@CheckRequire
+# @CheckRequire
 def update_avatar(req:HttpRequest,user:User):
     avatar_file = req.FILES.get("avatar")
     if not avatar_file:
         return "default.png"
     if avatar_file.size > 1e4:  # 10 kB
-        return request_failed(10, "Avatar file too large", status_code=401)
+        raise GeneralError.throw(5004)
     filename = f"avatar_{user.id}"
     file_path = f"avatar/{filename}"
     print("file_path",file_path)

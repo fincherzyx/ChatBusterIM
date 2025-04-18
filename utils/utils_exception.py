@@ -66,7 +66,8 @@ class GeneralError(BaseCustomError):
     ERROR_CODES = {
         5001: "Wrong Option",
         5002: "File not found",
-        5003: "Unknown Error"
+        5003: "Unknown Error",
+        5004: "File too large",
     }
     @classmethod
     def throw(cls, code):
