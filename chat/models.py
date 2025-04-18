@@ -132,6 +132,7 @@ class GroupInfo(models.Model):
     # avatar = models.ImageField(upload_to='group_avatars/', blank=True, null=True)
     owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='owned_groups')
     description = models.TextField(blank=True, null=True)
+    avatar = models.ImageField(default = "group/avatar/default.png")
 
     def serialize(self):
         return {

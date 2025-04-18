@@ -248,6 +248,17 @@ class ChatManager:
             chat = participant.chat
             chat_message = ChatManager.load_chat_context(user=user, chat=chat, time=get_timestamp(), direction='upwards')
             chat_status['message'] = chat_message
+            chat_status['chat_type']= chat.chat_type
+            if chat.chat_type == "private":
+                another_users = ChatParticipant.objects.filter(chat=chat).exclude(user= user)
+                for another_user in another_users:
+                    chat_status['avatar']= another_user.user.avatar.url
+                    chat_status['name']= another_user.user.name
+            else:
+                groupinfos = GroupInfo.objects.filter(chat = chat)
+                for groupinfo in groupinfos:
+                    chat_status['avatar']= groupinfo.avatar.url
+                    chat_status['name'] = groupinfo.name
             data.append(chat_status)
 
         return data

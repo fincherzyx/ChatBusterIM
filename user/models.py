@@ -46,7 +46,7 @@ class User(models.Model):
 class Friend(models.Model):
     user1 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user1')
     user2 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user2')
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.FloatField(default= utils_time.get_timestamp())
 
     class Meta:
         unique_together = ('user1', 'user2')
@@ -121,7 +121,7 @@ class Friend_request(models.Model):
     id = models.BigAutoField(primary_key=True)
     sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sender")
     receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="receiver")
-    created_time = models.FloatField(default=utils_time.get_timestamp)
+    created_time = models.FloatField(default=utils_time.get_timestamp())
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default= "ongoing")
     # id, BigAutoField, primary_key=True
     # sender, ForeignKey to User, on_delete=CASCADE, related_name="sender"
@@ -141,7 +141,7 @@ class Friend_request(models.Model):
             models.Index(fields=['sender']),       # 单独给 sender 加索引
             models.Index(fields=['receiver']),     # 单独给 receiver 加索引
             models.Index(fields=['sender', 'receiver']),  # 联合索引，优化唯一性查找
-        ]
+        ]  
         unique_together =('sender','receiver')
 
     def __str__(self) -> str:
