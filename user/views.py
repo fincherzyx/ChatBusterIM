@@ -25,7 +25,7 @@ def startup(req: HttpRequest):
         "Congratulations! You have successfully installed the requirements. Go ahead!"
     )
 
-@CheckRequire
+# @CheckRequire
 def register(req: HttpRequest):
     if req.method != "POST":
         return BAD_METHOD
@@ -51,13 +51,14 @@ def register(req: HttpRequest):
         return request_failed(1, "User already exists", status_code=400)
     else:
         try:
-            user = UserManager.create(name=username, password=password,email= email)
-        except UserError as e:
-            return request_failed(e.code, e.message, status_code=400)
-        try:
-            user.avatar = update_avatar(req, user)
+            avatar_file = update_avatar(req)
         except BaseCustomError as e:
             return request_failed(e.code, e.message, status_code=401)
+        try:
+            user = UserManager.create(name=username, password=password, email=email)
+        except UserError as e:
+            return request_failed(e.code, e.message, status_code=400)
+        user.avatar = save_avatar(avatar_file, user)
         user.save()
         return request_success({"token": generate_jwt_token(username)})
 
@@ -171,7 +172,7 @@ def account(req: HttpRequest):
         user.name= username
         user.email= email
         try:
-            user.avatar = update_avatar(req, user)
+            user.avatar = save_avatar(update_avatar(req), user)
         except BaseCustomError as e:
             return request_failed(e.code, e.message, status_code=401)
         user.save()
@@ -251,16 +252,20 @@ def get_tag(req:HttpRequest):
         result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
     return request_success(result)
 
-# @CheckRequire
-def update_avatar(req:HttpRequest,user:User):
+def update_avatar(req:HttpRequest):
     avatar_file = req.FILES.get("avatar")
     if not avatar_file:
-        return "default.png"
+        return None
     if avatar_file.size > 1e4:  # 10 kB
         raise GeneralError.throw(5004)
+    return avatar_file
+
+def save_avatar(avatar_file, user: User):
+    if not avatar_file:
+        return "avatar/default.png"
     filename = f"avatar_{user.id}"
     file_path = f"avatar/{filename}"
-    print("file_path",file_path)
+    print("file_path", file_path)
     if default_storage.exists(file_path):
         default_storage.delete(file_path)
     default_storage.save(file_path, avatar_file)

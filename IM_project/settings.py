@@ -18,10 +18,6 @@ import json
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# 图片存储路径
-MEDIA_URL = '/media/'  # 对外公开的 URL
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')  # 存储图片的目录
-AVATAR_ROOT = os.path.join(MEDIA_ROOT, 'avatar')  # 存储头像的目录
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
@@ -40,6 +36,10 @@ CHANNEL_LAYERS = {
     },
 }
 
+# 图片存储路径
+MEDIA_URL = "/media/"  # 对外公开的 URL
+MEDIA_ROOT = (os.path.join(BASE_DIR, "media") if DEBUG else os.path.join(BASE_DIR.parent, "media"))  # 存储图片的目录
+AVATAR_ROOT = os.path.join(MEDIA_ROOT, "avatar")  # 存储头像的目录
 
 ALLOWED_HOSTS = ["*"]  # Insecure
 
