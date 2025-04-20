@@ -768,6 +768,9 @@ class UserTests(TransactionTestCase):
         communicator_sender = WebsocketCommunicator(application, f'/ws/friend/?token={token2}')
         connected_sender, _ = await communicator_sender.connect()
         assert connected_sender
+        chat_sender = WebsocketCommunicator(application, f'/ws/chat/?token={token2}')
+        chat_connected, _ = await chat_sender.connect()
+        assert chat_connected
 
         await communicator_receiver.send_json_to({
             'action': 'accept_friend_request',
@@ -781,6 +784,10 @@ class UserTests(TransactionTestCase):
         assert notification['action'] == 'friend_accept'
         assert notification['data']["user"] == receiver.name
         assert "Your request has been accepted" in notification['data']["message"]
+
+        _ = await chat_sender.receive_json_from()
+        notification = await chat_sender.receive_json_from()
+        assert notification['action'] == 'join_chat_group'   
 
         # 验证状态已修改
         updated_req = await sync_to_async(Friend_request.objects.get)(id=friend_request.id)

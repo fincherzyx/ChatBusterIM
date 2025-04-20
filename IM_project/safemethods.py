@@ -73,8 +73,8 @@ class FriendManager:
                 chat.dismissed = False
                 chat.save()
             else:
-                ChatParticipant.objects.create(user=user1, chat=chat)
-                ChatParticipant.objects.create(user=user2, chat=chat)
+                ChatManager.user_new_to_chat(user=user1, chat=chat)
+                ChatManager.user_new_to_chat(user=user2, chat=chat)
         else:
             raise FriendError.throw(2002)
         return friend, created
@@ -198,6 +198,21 @@ class ChatManager:
             raise ChatError.throw(3009)
         return chat
     @staticmethod
+    def user_new_to_chat(chat,user,**kwargs): #新加入群聊。在Chat创建时统一调用，创建Chatparticipant并加入websocket频道
+        from channels.layers import get_channel_layer
+        from django.core.cache import cache
+        from asgiref.sync import async_to_sync
+        ChatParticipant.objects.create(chat=chat,user=user,**kwargs)
+        channel_name = cache.get(f"user_channel_{user.id}")
+        if channel_name:
+            channel_layer = get_channel_layer()
+            async_to_sync(channel_layer.send)(channel_name, {
+                "type": "join_chat_group",  # 对应 consumer 中的 handler 名
+                "chat_id": str(chat.id)
+            })
+
+
+    @staticmethod
     def get_message(**kwargs):
         try:
             message = Message.objects.get(**kwargs)
@@ -262,28 +277,49 @@ class ChatManager:
             unread.read_or_not = True
             unread.save()            
         return None
+    @staticmethod
+    def get_user_chat_profile(user,chat):
+        participant = ChatParticipant.objects.get(user=user,chat=chat)
+        chat_status = participant.serialize()
+        chat = participant.chat
+        chat_message = ChatManager.load_chat_context(user=user, chat=chat, time=get_timestamp(), direction='upwards')
+        chat_status['message'] = chat_message
+        chat_status['chat_type']= chat.chat_type
+        if chat.chat_type == "private":
+            another_users = ChatParticipant.objects.filter(chat=chat).exclude(user= user)
+            for another_user in another_users:
+                chat_status['avatar']= another_user.user.avatar.url
+                chat_status['name']= another_user.user.name
+        else:
+            groupinfos = GroupInfo.objects.filter(chat = chat)
+            for groupinfo in groupinfos:
+                chat_status['avatar']= groupinfo.avatar.url
+                chat_status['name'] = groupinfo.name
+        chat_status['unreads']= ChatManager.get_unreads(chat=chat, user=user)    
+        return chat_status
 
     @staticmethod
-    def fetch_all(user):
+    def fetch_all_chat(user):
         chat_participants = ChatParticipant.objects.filter(user=user)
         data=[]
         for participant in chat_participants:
-            chat_status = participant.serialize()
-            chat = participant.chat
-            chat_message = ChatManager.load_chat_context(user=user, chat=chat, time=get_timestamp(), direction='upwards')
-            chat_status['message'] = chat_message
-            chat_status['chat_type']= chat.chat_type
-            if chat.chat_type == "private":
-                another_users = ChatParticipant.objects.filter(chat=chat).exclude(user= user)
-                for another_user in another_users:
-                    chat_status['avatar']= another_user.user.avatar.url
-                    chat_status['name']= another_user.user.name
-            else:
-                groupinfos = GroupInfo.objects.filter(chat = chat)
-                for groupinfo in groupinfos:
-                    chat_status['avatar']= groupinfo.avatar.url
-                    chat_status['name'] = groupinfo.name
-            chat_status['unreads']= ChatManager.get_unreads(chat=chat, user=user)
+            # chat_status = participant.serialize()
+            # chat = participant.chat
+            # chat_message = ChatManager.load_chat_context(user=user, chat=chat, time=get_timestamp(), direction='upwards')
+            # chat_status['message'] = chat_message
+            # chat_status['chat_type']= chat.chat_type
+            # if chat.chat_type == "private":
+            #     another_users = ChatParticipant.objects.filter(chat=chat).exclude(user= user)
+            #     for another_user in another_users:
+            #         chat_status['avatar']= another_user.user.avatar.url
+            #         chat_status['name']= another_user.user.name
+            # else:
+            #     groupinfos = GroupInfo.objects.filter(chat = chat)
+            #     for groupinfo in groupinfos:
+            #         chat_status['avatar']= groupinfo.avatar.url
+            #         chat_status['name'] = groupinfo.name
+            # chat_status['unreads']= ChatManager.get_unreads(chat=chat, user=user)
+            chat_status= ChatManager.get_user_chat_profile(user= participant.user, chat= participant.chat)
             data.append(chat_status)
 
         return data
@@ -352,9 +388,9 @@ class ChatManager:
         if description is not None:
             info.description = description
             info.save()
-        ChatParticipant.objects.create(user=owner, chat=chat, is_admin=OWNER)
+        ChatManager.user_new_to_chat(user=owner, chat=chat, is_admin=OWNER)
         for user in userlist:
-            ChatParticipant.objects.create(user=user, chat=chat)
+            ChatManager.user_new_to_chat(user=user, chat=chat)
         return chat
 
     @staticmethod

@@ -6,6 +6,7 @@ from utils.utils_response import *
 from utils.utils_constant import SUCCESS,ANONYMOUS_USERNAME
 from chat.models import *
 from IM_project.safemethods import *
+from django.core.cache import cache
 
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -13,6 +14,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         chats = await sync_to_async(list)(Chat.objects.filter(chatparticipant__user=self.user))
         for chat in chats:
             await self.channel_layer.group_add(f"chat_{chat.id}", self.channel_name)
+        await sync_to_async(cache.set)(f"user_channel_{self.user.id}", self.channel_name, timeout=86400)
         await self.accept()
         await self.get_chat_list()
     
@@ -27,12 +29,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
         else:
             await send_ws_error(self, 4004, "Action not found")
     @sync_to_async
-    def fetch_all(self):
-        chats = ChatManager.fetch_all(self.user)
+    def fetch_all_chat(self):
+        chats = ChatManager.fetch_all_chat(self.user)
         return chats
     async def get_chat_list(self):
         try:
-            chats = await self.fetch_all()
+            chats = await self.fetch_all_chat()
             await send_ws_success(self, 'get_chat_list', chats)
         except BaseCustomError as e:
             await send_ws_error(self, e.code, e.message)
@@ -69,5 +71,21 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'message': message
         }))
 
+    @sync_to_async
+    def get_user_chat_profile(self,chat_id):
+        chat=ChatManager.get(id=chat_id)
+        data = ChatManager.get_user_chat_profile(user= self.user,chat=chat)
+        return data
+    async def join_chat_group(self, event):
+        chat_id = event.get("chat_id")
+        try:
+            await self.channel_layer.group_add(f"chat_{chat_id}", self.channel_name)
+            data = await self.get_user_chat_profile(chat_id=chat_id)
+        except BaseCustomError as e:
+            await send_ws_error(self, e.code, e.message)
+        await send_ws_success(self,
+            "join_chat_group",
+            data
+        )
     
 
