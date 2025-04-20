@@ -38,6 +38,7 @@ class UserTests(TransactionTestCase):
         friend1 ,created = FriendManager.make_friends(user1,user2)
         friend2 ,created = FriendManager.make_friends(user1,user3)
         friend3 ,created = FriendManager.make_friends(user1,user4)
+        friend4 ,created = FriendManager.make_friends(user2,user3)
         chat12 = Chat.objects.get(name=f"{user1.name} & {user2.name}", chat_type='private')
         chat13 = Chat.objects.get(name = f"{user1.name} & {user3.name}", chat_type='private')
         msg131 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg131")
@@ -439,6 +440,102 @@ class UserTests(TransactionTestCase):
         assert response['action'] == 'error'
         assert response["error"]["code"] == 3010
 
+        await sender.disconnect()
+
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_invitation_and_approval_success(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+        invitee = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await invitee.connect()
+        assert connected
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": user2.name,
+            "msg_type": "invitation"
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        _ = await sender.receive_json_from()
+        response = await sender.receive_json_from()
+        assert response['action'] == 'send_message'
+        assert response["status"]== 'success'
+        response = await sender.receive_json_from()
+        assert response['action'] == 'message_notification'
+        id = response['message']['id']
+
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": user2.name,
+            "msg_type": "approval",
+            "reply_to": id,
+        }
+        await sender.send_json_to(payload)
+        response = await sender.receive_json_from()
+        assert response['action'] == 'send_message'
+        assert response["status"]== 'success'
+        response = await sender.receive_json_from()
+        assert response['action'] == 'message_notification'
+
+        _ = await invitee.receive_json_from()
+        response = await invitee.receive_json_from()
+        assert response['action'] == 'join_chat_group'
+        await sender.disconnect()
+
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_send_invitation_and_approval_not_admin(self):
+        token1 = self.generate_header(user3.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        # 2. 构造带认证信息的 scope（简单用 user）
+        sender = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await sender.connect()
+        assert connected
+
+        invitee = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await invitee.connect()
+        assert connected
+
+        # 3. 发送消息请求
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": user2.name,
+            "msg_type": "invitation"
+        }
+        await sender.send_json_to(payload)
+
+        # 4. 接收 response（成功响应）
+        _ = await sender.receive_json_from()
+        response = await sender.receive_json_from()
+        assert response['action'] == 'send_message'
+        assert response["status"]== 'success'
+        response = await sender.receive_json_from()
+        assert response['action'] == 'message_notification'
+        id = response['message']['id']
+
+        payload = {
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": user2.name,
+            "msg_type": "approval",
+            "reply_to": id,
+        }
+        await sender.send_json_to(payload)
+        response = await sender.receive_json_from()
+        assert response['action'] == 'error'
+        assert response["error"]["code"]==3006
         await sender.disconnect()
 
     @pytest.mark.asyncio
@@ -1060,7 +1157,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         friend_list = res.json()["friendlist"]
-        self.assertEqual(friend_list[0]["username"], "Ashitemaru")
+        self.assertEqual(friend_list[0]["username"], "Ashitemaru3")
 
     def test_friendlist_non_existing_user(self):
         headers = self.generate_header("NonExistingUser")

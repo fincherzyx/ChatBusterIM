@@ -326,20 +326,45 @@ class ChatManager:
     @staticmethod
     def create_message(sender, chat, content=None, file=None, msg_type='text', reply_to=None,created_time=None):
         profile = ChatManager.user_in_chat(user=sender, chat=chat)#确保用户在聊天中
-        if msg_type == "notice":
+        if msg_type == "notice" or msg_type == "approval":
             ChatManager.check_group_validity(chat)
             if profile.is_admin == MEMBER:
                 raise ChatError.throw(3006)
+        if msg_type == "invitation":
+            ChatManager.check_group_validity(chat)
+            invitee = UserManager.get(name= content)
+            try:
+                ChatManager.user_in_chat(user=invitee,chat=chat)
+                raise ChatError.throw(3012)
+            except ChatError as e:
+                if e.code == 3012:
+                    raise
+
         if chat.dismissed:
             raise ChatError.throw(3011)
+        if reply_to is not None:
+            replied_message = ChatManager.get_message(id=reply_to)
+            ChatManager.message_in_chat(chat=chat, message=replied_message)
+        if msg_type == "approval":
+            if reply_to == None:
+                raise ChatError.throw(3004)
+            if replied_message.msg_type !="invitation":
+                raise ChatError.throw(3004)
+            invitee = UserManager.get(name= replied_message.content)
+            try:
+                ChatManager.user_in_chat(user=invitee,chat=chat)
+                raise ChatError.throw(3012)
+            except ChatError as e:
+                if e.code == 3012:
+                    raise
+            ChatManager.user_new_to_chat(user=invitee,chat=chat)
+            content= replied_message.content
         if created_time:
             message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type,created_time=created_time)
         else :
             message = Message(sender=sender, chat=chat, content=content, file=file, msg_type=msg_type)
         message.save()
         if reply_to is not None:
-            replied_message = ChatManager.get_message(id=reply_to)
-            ChatManager.message_in_chat(chat=chat, message=replied_message)
             message.reply_to = replied_message
             message.save()
             replied_message.been_replied += 1

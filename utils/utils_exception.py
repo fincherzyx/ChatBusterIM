@@ -55,6 +55,7 @@ class ChatError(BaseCustomError):
         3009: "Chat not found",
         3010: "Message not available",
         3011: "Chat dismissed",
+        3012: "User already in chat",
     }
     @classmethod
     def throw(cls, code):

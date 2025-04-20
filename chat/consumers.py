@@ -11,11 +11,11 @@ from django.core.cache import cache
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.user = self.scope.get('user')  # 如果配了 auth middleware
+        await self.accept()
         chats = await sync_to_async(list)(Chat.objects.filter(chatparticipant__user=self.user))
         for chat in chats:
             await self.channel_layer.group_add(f"chat_{chat.id}", self.channel_name)
         await sync_to_async(cache.set)(f"user_channel_{self.user.id}", self.channel_name, timeout=86400)
-        await self.accept()
         await self.get_chat_list()
     
     async def receive(self, text_data):
@@ -66,6 +66,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self, e.code, e.message)
     async def message_notification(self, event):
         message = event['message']
+        print({
+            'action': 'message_notification',
+            'message': message
+        }
+        )
         await self.send(text_data=json.dumps({
             'action': 'message_notification',
             'message': message
