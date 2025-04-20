@@ -265,10 +265,9 @@ def update_avatar(req:HttpRequest):
 def save_avatar(avatar_file, user: User):
     if not avatar_file:
         return "avatar/default.png"
-    filename = f"avatar_{user.id}"
+    filename = f"avatar_{user.id}_{get_timestamp()}"
     file_path = f"avatar/{filename}"
-    print("file_path", file_path)
-    if default_storage.exists(file_path):
-        default_storage.delete(file_path)
+    if user.avatar != "avatar/default.png":
+        default_storage.delete(user.avatar.path)
     default_storage.save(file_path, avatar_file)
     return file_path
