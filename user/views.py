@@ -172,9 +172,11 @@ def account(req: HttpRequest):
         user.name= username
         user.email= email
         try:
-            user.avatar = save_avatar(update_avatar(req), user)
+            avatar1 = save_avatar(update_avatar(req), user)
         except BaseCustomError as e:
             return request_failed(e.code, e.message, status_code=401)
+        if avatar1 != "avatar/default.png":
+            user.avatar = avatar1
         user.save()
         return request_success({"token": generate_jwt_token(user.name)})
     except UserError as e:
