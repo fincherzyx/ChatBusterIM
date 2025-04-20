@@ -239,6 +239,30 @@ class ChatManager:
         Notices = Message.objects.filter(chat=chat, msg_type='notice')
         data = [notice.serialize() for notice in Notices]
         return data
+    
+    @staticmethod
+    def get_unreads(chat,user):
+        ChatManager.user_in_chat(chat=chat,user=user)
+        unreads=UserMessageStatus.objects.filter(
+            user=user,
+            message__chat=chat,
+            read_or_not=False
+        ).count()
+        return unreads
+    
+    @staticmethod
+    def clear_unreads(chat,user):
+        ChatManager.user_in_chat(chat=chat,user=user)
+        unreads=UserMessageStatus.objects.filter(
+            user=user,
+            message__chat=chat,
+            read_or_not=False
+        )
+        for unread in unreads:
+            unread.read_or_not = True
+            unread.save()            
+        return None
+
     @staticmethod
     def fetch_all(user):
         chat_participants = ChatParticipant.objects.filter(user=user)
@@ -259,6 +283,7 @@ class ChatManager:
                 for groupinfo in groupinfos:
                     chat_status['avatar']= groupinfo.avatar.url
                     chat_status['name'] = groupinfo.name
+            chat_status['unreads']= ChatManager.get_unreads(chat=chat, user=user)
             data.append(chat_status)
 
         return data

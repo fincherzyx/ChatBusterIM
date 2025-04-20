@@ -288,6 +288,24 @@ def group_dismiss(req:HttpRequest):
         return request_failed(e.code, e.message, status_code=401)
     return request_success()
 
+def unreads_clear(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+    chat_id = require(
+        body, "chat_id", "string", err_msg= "Missing or error type of [name]"
+    )
+    try:
+        chat = ChatManager.get(id= chat_id)
+        ChatManager.clear_unreads(user=user,chat=chat)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
+    return request_success()
+
 @CheckRequire
 def upload_file(req:HttpRequest):
     if req.method != "POST":

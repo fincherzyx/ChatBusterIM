@@ -113,7 +113,25 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['action'] == 'get_chat_list'
         assert len(response['data']) == 6
-        # 断开连接
+        await communicator.disconnect()
+        #========测试：清除未读，chat_13==========================================
+        headers = self.generate_header(user1.name)
+        data = {"chat_id": str(chat13.id)}
+        res = await sync_to_async(self.client.post)("/chat/clear_unread", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        token = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 使用 WebSocket 连接
+        communicator = WebsocketCommunicator(application, f"/ws/chat/?token={token}")
+        connected, _ = await communicator.connect()
+        assert connected
+
+        response = await communicator.receive_json_from()
+        assert response['action'] == 'get_chat_list'
+        assert len(response['data']) == 6
+        for info in response['data']:
+            assert info['unreads']==0
         await communicator.disconnect()
     @pytest.mark.asyncio
     @pytest.mark.django_db(transaction=True)

@@ -7,6 +7,7 @@ urlpatterns=[
     path("chat/load", views.load_message),
     path("chat/set", views.set_chat),
     path("chat/info", views.get_chat_info),
+    path("chat/clear_unread",views.unreads_clear),
     path("group/create", views.create_group),
     path("group/info", views.get_group_info),
     path("group/handover",views.group_owner_handover),
