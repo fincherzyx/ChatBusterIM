@@ -6,6 +6,7 @@ django-cors-headers
 
 pytest
 pytest-django
+pytest-asyncio
 coverage
 
 # uWSGI is a fast, self-healing and developer-friendly web server
@@ -15,7 +16,12 @@ uwsgi
 djangorestframework
 channels
 channels_redis
+djangochannelsrestframework
+daphne
 # add dependence for websocket
 
 dotenv
 # add dependence for environment variables
+
+mysqlclient
+Pillow>=8.0.0

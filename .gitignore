@@ -8,3 +8,8 @@ xunit-reports/
 
 .DS_Store
 .pytest_cache
+
+.env
+my.cnf 
+/config
+avatar_none

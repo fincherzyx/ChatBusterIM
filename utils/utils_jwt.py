@@ -5,7 +5,7 @@ import time
 import json
 import base64
 from typing import Optional
-
+from utils.utils_exception import UserError
 # c.f. https://thuse-course.github.io/course-index/basic/jwt/#jwt
 # !Important! Change this to your own salt, better randomly generated!"
 SALT = "sretsuBguB".encode("utf-8")
