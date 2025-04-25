@@ -88,6 +88,9 @@ class FriendManager:
             raise FriendError.throw(2006)
         # 排序确保定位到唯一Friend关系
         user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
+        chat = ChatManager.get(name = f"{user1.name} & {user2.name}", chat_type= 'private')
+        chat.dismissed = True
+        chat.save()
         Friend.objects.get(user1=user1, user2=user2).delete()
         # 删除 FriendProfile 双向
         FriendProfile.objects.filter(owner=user1, friend=user2).delete()
@@ -96,9 +99,6 @@ class FriendManager:
         Friend_request.objects.filter(sender=user1, receiver=user2).delete()
         Friend_request.objects.filter(sender=user2, receiver=user1).delete()
         # 删除聊天
-        chat = ChatManager.get(name = f"{user1.name} & {user2.name}", chat_type= 'private')
-        chat.dismissed = True
-        chat.save()
         return True
     @staticmethod
     def send_request(**kwargs):
