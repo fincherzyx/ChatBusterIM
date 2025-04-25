@@ -68,7 +68,7 @@ class FriendManager:
         if created:
             FriendProfile.objects.get_or_create(owner= user1, friend = user2)
             FriendProfile.objects.get_or_create(owner= user2, friend = user1)
-            chat, created = Chat.objects.get_or_create(name=f"{user1.name} & {user2.name}", chat_type= 'private')
+            chat, created = Chat.objects.get_or_create(name=f"{user1.id} & {user2.id}", chat_type= 'private')
             if not created:
                 chat.dismissed = False
                 chat.save()
@@ -88,7 +88,7 @@ class FriendManager:
             raise FriendError.throw(2006)
         # 排序确保定位到唯一Friend关系
         user1, user2 = sorted([user_a, user_b], key=lambda x: x.id)
-        chat = ChatManager.get(name = f"{user1.name} & {user2.name}", chat_type= 'private')
+        chat = ChatManager.get(name = f"{user1.id} & {user2.id}", chat_type= 'private')
         chat.dismissed = True
         chat.save()
         Friend.objects.get(user1=user1, user2=user2).delete()
