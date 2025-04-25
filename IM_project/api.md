@@ -221,7 +221,6 @@ POST /tag/get
 {
     "code": 0,
     "info": "Succeed",
-    "data": {
         "tag_name": [
              {
                 "id": "integer",
@@ -233,7 +232,6 @@ POST /tag/get
             //......
         ]
         //......
-    }
 }
 ```
 

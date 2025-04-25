@@ -252,7 +252,7 @@ def get_tag(req:HttpRequest):
     for tag in tags:
         tag_friendship = FriendProfile.objects.filter(owner=user, tag=tag)
         result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
-    return request_success(result)
+    return request_success({"data":result})
 
 def update_avatar(req:HttpRequest):
     avatar_file = req.FILES.get("avatar")

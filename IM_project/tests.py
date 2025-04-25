@@ -1205,7 +1205,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/tag/get", content_type="application/json", **headers)
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()["tag1"][0]["username"], "Ashitemaru2")
+        self.assertEqual(res.json()["data"]["tag1"][0]["username"], "Ashitemaru2")
 
     # * Tests for multimedia
     def test_image(self):
