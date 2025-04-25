@@ -39,8 +39,8 @@ class UserTests(TransactionTestCase):
         friend2 ,created = FriendManager.make_friends(user1,user3)
         friend3 ,created = FriendManager.make_friends(user1,user4)
         friend4 ,created = FriendManager.make_friends(user2,user3)
-        chat12 = Chat.objects.get(name=f"{user1.name} & {user2.name}", chat_type='private')
-        chat13 = Chat.objects.get(name = f"{user1.name} & {user3.name}", chat_type='private')
+        chat12 = Chat.objects.get(name=f"{user1.id} & {user2.id}", chat_type='private')
+        chat13 = Chat.objects.get(name = f"{user1.id} & {user3.id}", chat_type='private')
         msg131 = ChatManager.create_message(sender=user1,chat=chat13,content= "msg131")
         time0=msg131.created_time
         msg132 = ChatManager.create_message(sender=user3,chat=chat13,content= "msg132",created_time = time0+1)
@@ -892,7 +892,7 @@ class UserTests(TransactionTestCase):
 
         # 验证好友关系已建立
         assert await sync_to_async(FriendManager.are_friends)(sender, receiver)
-        _, created = await sync_to_async(Chat.objects.get_or_create)(name=f"{sender.name} & {receiver.name}", chat_type='private')
+        _, created = await sync_to_async(Chat.objects.get_or_create)(name=f"{sender.id} & {receiver.id}", chat_type='private')
         assert created == False
         await communicator_receiver.disconnect()
         await communicator_sender.disconnect()
@@ -1574,7 +1574,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         self.assertFalse(FriendManager.are_friends(user1, user2))
-        chat = ChatManager.get(name=f"{user1.name} & {user2.name}", chat_type='private')
+        chat = ChatManager.get(name=f"{user1.id} & {user2.id}", chat_type='private')
         self.assertEqual(chat.dismissed, True)
         # 测试：应该不再能发送消息
         try:
