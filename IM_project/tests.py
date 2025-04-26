@@ -1200,6 +1200,33 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertTrue(Tag.objects.filter(name="tag1").exists())
         self.assertTrue(FriendProfile.objects.get(owner=user1, friend=user3).tag.filter(name="tag1").exists())
+    def test_remove_tag_user_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"tag1", "users": ["Ashitemaru2","Ashitemaru3"],"action":"remove"}
+        res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertTrue(Tag.objects.filter(name="tag1").exists())
+        self.assertFalse(FriendProfile.objects.get(owner=user1, friend=user3).tag.filter(name="tag1").exists())
+        self.assertFalse(FriendProfile.objects.get(owner=user1, friend=user2).tag.filter(name="tag1").exists())
+    
+    def test_rename_tag_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"tag1", "users": ["new_tag","Ashitemaru3"],"action":"rename"}
+        res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertTrue(Tag.objects.filter(name="new_tag").exists())
+        self.assertFalse(Tag.objects.filter(name="tag1").exists())
+
+    def test_delete_tag_success(self):
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"tag1", "users": [],"action":"delete"}
+        res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertFalse(Tag.objects.filter(name="tag1").exists())
+    
     def test_get_tag_success(self):
         headers = self.generate_header("Ashitemaru")
         res = self.client.post("/tag/get", content_type="application/json", **headers)

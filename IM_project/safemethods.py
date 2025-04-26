@@ -170,24 +170,61 @@ class FriendManager:
     def set_tag(tag, userlist, action, user):
         if (len(tag) > 10) or (len(tag)<1):
             raise FriendError.throw(2007)
-        if action not in ["create","update"]:
+        if action not in ["create","update","remove","rename","delete"]:
             raise GeneralError.throw(5001)
+        if action == "delete":
+            thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+            if created :
+                thetag.delete()
+                raise FriendError.throw(2009)
+            thetag.delete()
+            return
+        if action == "rename":
+            new_tag = userlist[0]
+            if (len(new_tag) > 10) or (len(new_tag)<1):
+                raise FriendError.throw(2007)
+            thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+            if created :
+                thetag.delete()
+                raise FriendError.throw(2009)
+            thetag.name = new_tag
+            thetag.save()
+            return
         users = []
         for username in userlist:
             tag_user = UserManager.get(name=username)
             if not FriendManager.are_friends(tag_user,user):
                 raise FriendError.throw(2006)
             users.append(tag_user)
-        thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
-        if (not created) and action == "create":
-            raise FriendError.throw(2008)
+        if action == "create":
+            thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+            if not created :
+                raise FriendError.throw(2008)
+            for tag_user in users:
+                profile = FriendProfile.objects.get(owner=user, friend=tag_user)
+                profile.tag.add(Tag.objects.get(owner=user, name=tag))
+                profile.save()
+            return
         if action == "update":
-            thetag.delete()
-            Tag.objects.create(owner=user, name=tag)
-        for tag_user in users:
-            profile = FriendProfile.objects.get(owner=user, friend=tag_user)
-            profile.tag.add(Tag.objects.get(owner=user, name=tag))
-            profile.save()
+            thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+            if created :
+                thetag.delete()
+                raise FriendError.throw(2009)
+            for tag_user in users:
+                profile = FriendProfile.objects.get(owner=user, friend=tag_user)
+                profile.tag.add(thetag)
+                profile.save()
+            return
+        if action == "remove":
+            thetag, created = Tag.objects.get_or_create(owner=user, name=tag)
+            if created :
+                thetag.delete()
+                raise FriendError.throw(2009)
+            for tag_user in users:
+                profile = FriendProfile.objects.get(owner=user, friend=tag_user)
+                profile.tag.remove(thetag)
+                profile.save()
+            return
 
 class ChatManager:
     @staticmethod

@@ -35,6 +35,7 @@ class FriendError(BaseCustomError):
         2006: "Users are not friends",
         2007: "Tag length not valid",
         2008: "Tag already exists",
+        2009: "Tag not found",
     }
     @classmethod
     def throw(cls, code):
