@@ -54,6 +54,7 @@ def select_message(req: HttpRequest):
     time_start = body.get("time_start", None)
     time_end = body.get("time_end", get_timestamp())
     sender_name = body.get("sender", None)
+    message_id = body.get("msg_id", None)
     try:
         filters = {
             "created_time__lte": time_end,
@@ -64,6 +65,8 @@ def select_message(req: HttpRequest):
         if sender_name is not None:
             sender = UserManager.get(name=sender_name)
             filters["sender"] = sender
+        if message_id is not None:
+            filters["id"] = message_id
         chat = ChatManager.get(id= chat_id)
         data = ChatManager.filter_message_for_user(user, chat=chat, **filters, order_by='created_time')
     except BaseCustomError as e:

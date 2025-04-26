@@ -1333,6 +1333,15 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(len(res.json()["data"]), 2)
         self.assertEqual(res.json()["data"][0]["content"], "msg131")
+    
+    def test_select_message_success(self):
+        headers = self.generate_header("Ashitemaru3")
+        data ={"chat_id": str(chat13.id),"msg_id":str(msg131.id)}
+        res = self.client.post("/msg/select", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(len(res.json()["data"]), 1)
+        self.assertEqual(res.json()["data"][0]["content"], "msg131")
 
     def test_select_message_by_sender(self):
         headers = self.generate_header("Ashitemaru3")
