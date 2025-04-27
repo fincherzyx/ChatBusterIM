@@ -254,6 +254,17 @@ def get_tag(req:HttpRequest):
         result[tag.name] = [friendship.friend.serialize() for friendship in tag_friendship]
     return request_success({"data":result})
 
+def get_tag_list(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    tags = Tag.objects.filter(owner=user)
+    result = [tag.name for tag in tags]
+    return request_success({"data":result})
+
 def update_avatar(req:HttpRequest):
     avatar_file = req.FILES.get("avatar")
     if not avatar_file:

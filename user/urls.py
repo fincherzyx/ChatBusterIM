@@ -13,6 +13,6 @@ urlpatterns = [
     path("friend/delete",views.delete_friend),
     path("tag/set",views.init_tag),
     path("tag/get",views.get_tag),
-
+    path("tag/list",views.get_tag_list),
 ]
 

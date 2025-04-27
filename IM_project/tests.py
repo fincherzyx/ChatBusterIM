@@ -1245,6 +1245,12 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["data"]["tag1"][0]["username"], "Ashitemaru2")
+    def test_get_tag_list_success(self):
+        headers = self.generate_header("Ashitemaru")
+        res = self.client.post("/tag/list", content_type="application/json", **headers)
+        self.assertEqual(res.json()["code"], 0)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["data"][0], "tag1")
 
     # * Tests for multimedia
     def test_image(self):
