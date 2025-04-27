@@ -1800,4 +1800,4 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["code"], 0)
         self.assertTrue(res.json()["url"].endswith("test.txt"))
-        default_storage.delete(MEDIA_ROOT + res.json()["url"][6:])
+        default_storage.delete(MEDIA_ROOT + '/' + res.json()["url"])
