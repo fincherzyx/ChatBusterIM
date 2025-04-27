@@ -325,4 +325,4 @@ def upload_file(req:HttpRequest):
     filename = f"{user.id}_{get_timestamp()}_{file.name}"
     file_path = f"uploads/{filename}"
     default_storage.save(file_path, file)
-    return request_success({"url":f"{settings.MEDIA_URL}{file_path}"})
+    return request_success({"url":f"{file_path}"})
