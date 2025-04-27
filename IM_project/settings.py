@@ -101,13 +101,13 @@ if os.path.isfile("config/production.json"):
         "default": {
             "ENGINE": "django.db.backends.mysql",
             "NAME": env["MYSQL_NAME"],
-            # "OPTIONS": {
-            #     "read_default_file": os.path.join(BASE_DIR, "my.cnf"),
-            # }
             "USER": env["MYSQL_USER"],
             "PASSWORD": env["MYSQL_PASSWORD"],
             "HOST": env["MYSQL_HOST"],
             "PORT": env["MYSQL_PORT"],
+            "OPTIONS": {
+                "charset": "utf8mb4",
+            },
         },
         # "test": {
         #     "ENGINE": "django.db.backends.mysql",
