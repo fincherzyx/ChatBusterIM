@@ -181,6 +181,14 @@ class FriendManager:
             return
         if action == "rename":
             new_tag = userlist[0]
+            try:
+                if new_tag == tag:
+                    return
+                existing_tag= Tag.objects.get(owner=user, name=new_tag)
+                if existing_tag:
+                    raise FriendError.throw(2008)
+            except Tag.DoesNotExist:
+                pass
             if (len(new_tag) > 10) or (len(new_tag)<1):
                 raise FriendError.throw(2007)
             thetag, created = Tag.objects.get_or_create(owner=user, name=tag)

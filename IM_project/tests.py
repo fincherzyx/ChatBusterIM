@@ -1174,6 +1174,17 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["code"], 0)
         self.assertTrue(Tag.objects.filter(name="dupicants").exists())
         self.assertTrue(FriendProfile.objects.get(owner=user1, friend=user2).tag.filter(name="dupicants").exists())
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"dupicants", "users": ["duplicants","Ashitemaru3"],"action":"rename"}
+        res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        headers = self.generate_header("Ashitemaru")
+        data = {"tag":"dupicants", "users": ["tag1","Ashitemaru3"],"action":"rename"}
+        res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["code"], 2008)
+
     def test_init_tag_already_exists(self):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"tag1", "users": ["Ashitemaru2","Ashitemaru3"],"action":"create"}
@@ -1192,6 +1203,7 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.json()["code"], 1001)
         self.assertEqual(res.status_code, 401)
+
     def test_update_tag_success(self):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"tag1", "users": ["Ashitemaru2","Ashitemaru3"],"action":"update"}
