@@ -256,7 +256,17 @@ class ChatManager:
                 "chat_id": str(chat.id)
             })
 
-
+    @staticmethod
+    def get_friend_chat(user1, user2):
+        if FriendManager.are_friends(user1, user2):
+            user1, user2 = sorted([user1, user2], key=lambda x: x.id)
+            try:
+                chat = Chat.objects.get(name=f"{user1.id} & {user2.id}", chat_type='private')
+            except Chat.DoesNotExist:
+                raise ChatError.throw(3009)
+        else:
+            raise FriendError.throw(2006)
+        return chat
     @staticmethod
     def get_message(**kwargs):
         try:

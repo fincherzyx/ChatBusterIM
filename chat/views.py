@@ -186,6 +186,26 @@ def get_chat_info(req:HttpRequest):
         return request_failed(e.code,e.message, status_code=401)
     return request_success(data)
 @CheckRequire
+def get_friend_chat(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+    friend_name = require(
+        body, "friend_name", "string", err_msg= "Missing or error type of [friend_name]"
+    )
+    try:
+        friend = UserManager.get(name=friend_name)
+        chat = ChatManager.get_friend_chat(user1=user,user2=friend)
+    except BaseCustomError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    return request_success({"chat_id":chat.id})
+@CheckRequire
 def group_owner_handover(req:HttpRequest):
     if req.method != "POST":
         return BAD_METHOD

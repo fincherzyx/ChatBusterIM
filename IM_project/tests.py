@@ -1164,7 +1164,14 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/friend/list", content_type="application/json", **headers)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["code"], 1005)
-
+    def test_get_friend_chat(self):
+        headers = self.generate_header("Ashitemaru")
+        data= {"friend_name": "Ashitemaru2"}
+        res = self.client.post("/friend/chat", content_type="application/json", **headers, data=json.dumps(data))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        chat_id = res.json()["chat_id"]
+        self.assertEqual(chat_id, str(chat12.id))
     # * Tests for tag view
     def test_init_tag_success(self):
         headers = self.generate_header("Ashitemaru")
@@ -1203,7 +1210,6 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/tag/set", content_type="application/json", **headers, data=json.dumps(data))
         self.assertEqual(res.json()["code"], 1001)
         self.assertEqual(res.status_code, 401)
-
     def test_update_tag_success(self):
         headers = self.generate_header("Ashitemaru")
         data = {"tag":"tag1", "users": ["Ashitemaru2","Ashitemaru3"],"action":"update"}
