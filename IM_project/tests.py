@@ -1483,6 +1483,7 @@ class UserTests(TransactionTestCase):
         self.assertEqual(res.json()["owner"]["username"], "Ashitemaru")
         self.assertEqual(res.json()["notices"][0]["content"],"notice_group2")
         self.assertEqual(len(res.json()["participants"]),3)
+        self.assertEqual(res.json()["participants"][0]['is_admin'],2)
 
     def test_get_group_info_dismissed(self):
         headers = self.generate_header("Ashitemaru")

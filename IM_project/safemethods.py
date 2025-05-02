@@ -481,7 +481,7 @@ class ChatManager:
         group_info = GroupInfo.objects.get(chat=chat)
         data=group_info.serialize()
         participants = ChatParticipant.objects.filter(chat=chat)
-        data['participants'] = [participant.user.serialize() for participant in participants]
+        data['participants'] = [participant.user.serialize()|{"is_admin":participant.is_admin} for participant in participants]
         data["notices"]= ChatManager.get_group_notice(chat=chat)
         data["dismissed"]= chat.dismissed
         return data
