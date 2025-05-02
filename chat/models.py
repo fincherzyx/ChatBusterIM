@@ -5,7 +5,7 @@ from user.models import User
 
 from utils.utils_require import MAX_CHAR_LENGTH
 from utils.utils_time import get_timestamp
-from utils.utils_constant import *
+from utils.utils_constant import * 
 
 import uuid
 
