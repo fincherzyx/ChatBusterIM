@@ -323,8 +323,6 @@ class ChatManager:
     def get_read_and_unread_users(message,user):
         chat = message.chat
         ChatManager.user_in_chat(chat=chat,user=user) 
-        if chat.chat_type != "group":
-            raise ChatError.throw(3002)  
         read_users = User.objects.filter(
             id__in=UserMessageStatus.objects.filter(
                 message=message,
@@ -464,6 +462,11 @@ class ChatManager:
         for message in messages:
             try:
                 ChatManager.get_user_message_status(user=user, message=message)
+                read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=user)
+                read_users = [read_user.serialize() for read_user in read_users]
+                unread_users = [unread_user.serialize() for unread_user in unread_users]
+                message_serialized = message.serialize()|{"read_users": read_users, "unread_users": unread_users}
+                print(message_serialized)
             except ChatError:
                 continue
             data.append(message.serialize())

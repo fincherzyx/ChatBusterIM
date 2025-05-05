@@ -1809,9 +1809,9 @@ class UserTests(TransactionTestCase):
         self.assertTrue(res.json()["url"].endswith("test.txt"))
         default_storage.delete(MEDIA_ROOT + '/' + res.json()["url"])
 
-    def test_get_message_unread(self):
-        headers = self.generate_header("Ashitemaru3")
-        data = {"message_id": str(msg131.id)}
-        res = self.client.post("/msg/unread", content_type="application/json", **headers, data=json.dumps(data))
-        self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], 3002)
+    # def test_get_message_unread(self):
+    #     headers = self.generate_header("Ashitemaru3")
+    #     data = {"message_id": str(msg131.id)}
+    #     res = self.client.post("/msg/unread", content_type="application/json", **headers, data=json.dumps(data))
+    #     self.assertEqual(res.status_code, 401)
+    #     self.assertEqual(res.json()["code"], 3002)
