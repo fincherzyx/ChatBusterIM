@@ -319,6 +319,26 @@ class ChatManager:
             read_or_not=False
         ).count()
         return unreads
+    @staticmethod
+    def get_read_and_unread_users(message,user):
+        chat = message.chat
+        ChatManager.user_in_chat(chat=chat,user=user) 
+        if chat.chat_type != "group":
+            raise ChatError.throw(3002)  
+        read_users = User.objects.filter(
+            id__in=UserMessageStatus.objects.filter(
+                message=message,
+                read_or_not=True
+            ).values_list('user', flat=True)
+        )
+
+        unread_users = User.objects.filter(
+            id__in=UserMessageStatus.objects.filter(
+                message=message,
+                read_or_not=False
+            ).values_list('user', flat=True)
+        )
+        return read_users,unread_users
     
     @staticmethod
     def clear_unreads(chat,user):

@@ -346,3 +346,26 @@ def upload_file(req:HttpRequest):
     file_path = f"uploads/{filename}"
     default_storage.save(file_path, file)
     return request_success({"url":f"{file_path}"})
+
+@CheckRequire
+def get_message_read_status(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+
+    # Get the token from the request header
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    body = json.loads(req.body.decode("utf-8"))
+    message_id = require(
+        body, "message_id", "string", err_msg= "Missing or error type of [message_id]"
+    )
+    try:
+        message = ChatManager.get_message(id= message_id)
+        read_users, unread_users = ChatManager.get_read_and_unread_users(user=user,message=message)
+    except BaseCustomError as e:
+        return request_failed(e.code, e.message, status_code=401)
+    read_users_list = [read_user.serialize() for read_user in read_users]
+    unread_users_list = [unread_user.serialize() for unread_user in unread_users]
+    return request_success({"read_users": read_users_list, "unread_users": unread_users_list})   

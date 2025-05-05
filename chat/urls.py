@@ -17,4 +17,5 @@ urlpatterns=[
     path("group/remove",views.group_remove_participant),
     path("group/dismiss",views.group_dismiss),
     path("upload", views.upload_file),
+    path("msg/unread", views.get_message_read_status),
 ]
