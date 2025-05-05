@@ -469,7 +469,7 @@ class ChatManager:
                 print(message_serialized)
             except ChatError:
                 continue
-            data.append(message.serialize())
+            data.append(message_serialized)
         return data
     @staticmethod
     def set_chatstatus(user, chat, mute = None, pinned = None, nickname = None):

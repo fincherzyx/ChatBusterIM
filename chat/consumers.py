@@ -26,8 +26,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
         action = data.get('action')
         if action == 'send_message':
             await self.send_message(data)
+        elif action == 'set_read':
+            await self.set_read(data)
         else:
             await send_ws_error(self, 4004, "Action not found")
+
     @sync_to_async
     def fetch_all_chat(self):
         chats = ChatManager.fetch_all_chat(self.user)
@@ -38,6 +41,38 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await send_ws_success(self, 'get_chat_list', chats)
         except BaseCustomError as e:
             await send_ws_error(self, e.code, e.message)
+    
+    @sync_to_async
+    def execute_set_read(self,chat_id):
+        chat = ChatManager.get(id=chat_id)
+        ChatManager.clear_unreads(self.user, chat)
+    async def set_read(self, data):
+        try:
+            chat_id = data['chat_id']
+        except KeyError:
+            await send_ws_error(self, 4004, "chat_id or content not found")
+            return
+        try:
+            await self.execute_set_read(chat_id)
+            await send_ws_success(self, 'set_read')
+            await self.channel_layer.group_send(f"chat_{chat_id}", {
+                'type': 'read_notification',
+                'user_id': self.user.id,
+            })
+        except BaseCustomError as e:
+            await send_ws_error(self, e.code, e.message)
+    async def read_notification(self, event):
+        user_id = event['user_id']
+        print({
+            'action': 'read_notification',
+            'user_id':user_id
+        }
+        )
+        await self.send(text_data=json.dumps({
+            'action': 'read_notification',
+            'user_id':user_id
+        }))
+
 
     @sync_to_async
     def create_message(self, chat_id, content, reply_to=None, file=None, msg_type='text'):
