@@ -71,7 +71,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def create_message(self, chat_id, content, reply_to=None, file=None, msg_type='text'):
         chat = ChatManager.get(id=chat_id)
         message = ChatManager.create_message(sender=self.user, chat=chat, content=content, reply_to=reply_to, file=file, msg_type=msg_type)
-        return message
+        return ChatManager.full_serialize_message(message)
 
     async def send_message(self, data):
         try:
@@ -84,11 +84,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await send_ws_error(self, 4004, "chat_id or content not found")
             return
         try:
-            message = await self.create_message(chat_id, content, reply_to, file, msg_type)
+            message_serialized = await self.create_message(chat_id, content, reply_to, file, msg_type)
             await send_ws_success(self, 'send_message')
             await self.channel_layer.group_send(f"chat_{chat_id}", {
                 'type': 'message_notification',
-                'message': message.serialize(),
+                'message': message_serialized,
             })
         except BaseCustomError as e:
             await send_ws_error(self, e.code, e.message)

@@ -217,6 +217,8 @@ class UserTests(TransactionTestCase):
         response = await receiver.receive_json_from()
         assert response['action'] == 'message_notification'
         assert response['message']['content'] == "Hello, this is a test message!"
+        assert len(response['message']['unread_users'])==1
+        assert len(response['message']['read_users'])==1
         await receiver.disconnect()
 
         # # 5. 检查用户消息状态

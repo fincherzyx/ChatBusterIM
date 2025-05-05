@@ -455,6 +455,16 @@ class ChatManager:
         user_settings.visible_or_not = False
         user_settings.save()
     @staticmethod
+    def full_serialize_message(message):
+        try:
+            read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=message.sender)
+            read_users = [read_user.serialize() for read_user in read_users]
+            unread_users = [unread_user.serialize() for unread_user in unread_users]
+            message_serialized = message.serialize()|{"read_users": read_users, "unread_users": unread_users}
+        except ChatError:
+            raise
+        return message_serialized
+    @staticmethod
     def filter_message_for_user(user, chat,order_by = None,**kwargs):
         ChatManager.user_in_chat(user=user, chat=chat)#确保用户在聊天中
         messages = Message.objects.filter(chat=chat,**kwargs).order_by(order_by) if order_by else Message.objects.filter(**kwargs)
@@ -462,10 +472,11 @@ class ChatManager:
         for message in messages:
             try:
                 ChatManager.get_user_message_status(user=user, message=message)
-                read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=user)
-                read_users = [read_user.serialize() for read_user in read_users]
-                unread_users = [unread_user.serialize() for unread_user in unread_users]
-                message_serialized = message.serialize()|{"read_users": read_users, "unread_users": unread_users}
+                message_serialized=ChatManager.full_serialize_message(message=message)
+                # read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=user)
+                # read_users = [read_user.serialize() for read_user in read_users]
+                # unread_users = [unread_user.serialize() for unread_user in unread_users]
+                # message_serialized = message.serialize()|{"read_users": read_users, "unread_users": unread_users}
             except ChatError:
                 continue
             data.append(message_serialized)
