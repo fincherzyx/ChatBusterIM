@@ -466,7 +466,6 @@ class ChatManager:
                 read_users = [read_user.serialize() for read_user in read_users]
                 unread_users = [unread_user.serialize() for unread_user in unread_users]
                 message_serialized = message.serialize()|{"read_users": read_users, "unread_users": unread_users}
-                print(message_serialized)
             except ChatError:
                 continue
             data.append(message_serialized)

@@ -45,7 +45,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
     @sync_to_async
     def execute_set_read(self,chat_id):
         chat = ChatManager.get(id=chat_id)
-        ChatManager.clear_unreads(self.user, chat)
+        ChatManager.clear_unreads(user=self.user, chat=chat)
     async def set_read(self, data):
         try:
             chat_id = data['chat_id']
@@ -58,20 +58,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.channel_layer.group_send(f"chat_{chat_id}", {
                 'type': 'read_notification',
                 'user_id': self.user.id,
+                'chat_id': chat_id,
             })
         except BaseCustomError as e:
             await send_ws_error(self, e.code, e.message)
     async def read_notification(self, event):
-        user_id = event['user_id']
-        print({
-            'action': 'read_notification',
-            'user_id':user_id
-        }
-        )
-        await self.send(text_data=json.dumps({
-            'action': 'read_notification',
-            'user_id':user_id
-        }))
+        message={'user_id': event['user_id'], 'chat_id': event['chat_id']}
+        await send_ws_success(self, 'read_notification', message)
 
 
     @sync_to_async

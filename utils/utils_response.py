@@ -20,13 +20,13 @@ async def send_ws_error(consumer, code, message):
     }))
 
 async def send_ws_success(consumer, action, data=None):
-    print(
-        {
-            "action": action,
-            "status": "success",
-            "data": data,
-        }
-    )
+    # print(
+    #     {
+    #         "action": action,
+    #         "status": "success",
+    #         "data": data,
+    #     }
+    # )
     await consumer.send(text_data=json.dumps({
         'action': action,
         'status': 'success',
@@ -34,14 +34,14 @@ async def send_ws_success(consumer, action, data=None):
     }))
 
 async def send_ws_broadcast(consumer, status, broadcastby , data=None):
-    print(
-        {
-            "action": "broadcast",
-            "status": status,
-            "broadcastby": broadcastby,
-            "data": data,
-        }
-    )
+    # print(
+    #     {
+    #         "action": "broadcast",
+    #         "status": status,
+    #         "broadcastby": broadcastby,
+    #         "data": data,
+    #     }
+    # )
     await consumer.send(text_data=json.dumps({
         'action': 'broadcast',
         'status': status,
