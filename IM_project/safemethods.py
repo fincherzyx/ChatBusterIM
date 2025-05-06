@@ -455,9 +455,9 @@ class ChatManager:
         user_settings.visible_or_not = False
         user_settings.save()
     @staticmethod
-    def full_serialize_message(message):
+    def full_serialize_message(message,user):
         try:
-            read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=message.sender)
+            read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=user)
             read_users = [read_user.serialize() for read_user in read_users]
             unread_users = [unread_user.serialize() for unread_user in unread_users]
             message_serialized = message.serialize()|{"read_users": read_users, "unread_users": unread_users}
@@ -472,7 +472,7 @@ class ChatManager:
         for message in messages:
             try:
                 ChatManager.get_user_message_status(user=user, message=message)
-                message_serialized=ChatManager.full_serialize_message(message=message)
+                message_serialized=ChatManager.full_serialize_message(message=message,user=user)
                 # read_users, unread_users = ChatManager.get_read_and_unread_users(message=message, user=user)
                 # read_users = [read_user.serialize() for read_user in read_users]
                 # unread_users = [unread_user.serialize() for unread_user in unread_users]
@@ -529,14 +529,14 @@ class ChatManager:
     def load_chat_context(user, chat, time, direction= "upwards"):
         ChatManager.user_in_chat(user=user, chat=chat)
         if direction == "upwards":
-            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__lt=time, order_by='-created_time')[:10]
+            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__lt=time, order_by='-created_time')[:30]
             data.reverse()
         elif direction == "downwards":
-            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:10]
+            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:30]
         elif direction == "both": #lte则会包含当前消息msg
-            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__lte=time, order_by='-created_time')[:10]
+            data = ChatManager.filter_message_for_user(user=user, chat=chat, created_time__lte=time, order_by='-created_time')[:30]
             data.reverse()
-            data += ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:10]
+            data += ChatManager.filter_message_for_user(user=user, chat=chat, created_time__gt=time, order_by='created_time')[:30]
             data.sort(key=lambda x: x['created_time']) #防止奇怪的排序错误
         else:
             raise ChatError.throw(3008)

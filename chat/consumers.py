@@ -71,7 +71,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def create_message(self, chat_id, content, reply_to=None, file=None, msg_type='text'):
         chat = ChatManager.get(id=chat_id)
         message = ChatManager.create_message(sender=self.user, chat=chat, content=content, reply_to=reply_to, file=file, msg_type=msg_type)
-        return ChatManager.full_serialize_message(message)
+        return ChatManager.full_serialize_message(message=message,user=self.user)
 
     async def send_message(self, data):
         try:
