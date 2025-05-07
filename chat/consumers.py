@@ -3,10 +3,9 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from user.models import *
 from asgiref.sync import sync_to_async
 from utils.utils_response import *
-from utils.utils_constant import SUCCESS,ANONYMOUS_USERNAME
+from utils.utils_constant import *
 from chat.models import *
 from IM_project.safemethods import *
-from django.core.cache import cache
 
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -15,7 +14,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         chats = await sync_to_async(list)(Chat.objects.filter(chatparticipant__user=self.user))
         for chat in chats:
             await self.channel_layer.group_add(f"chat_{chat.id}", self.channel_name)
-        await sync_to_async(cache.set)(f"user_channel_{self.user.id}", self.channel_name, timeout=86400)
+        await sync_to_async(cache.set)(f"user_channel_{self.user.id}", self.channel_name)
         await self.get_chat_list()
     
     async def receive(self, text_data):

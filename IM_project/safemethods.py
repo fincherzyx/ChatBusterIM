@@ -246,10 +246,9 @@ class ChatManager:
     @staticmethod
     def user_new_to_chat(chat,user,**kwargs): #新加入群聊。在Chat创建时统一调用，创建Chatparticipant并加入websocket频道
         from channels.layers import get_channel_layer
-        from django.core.cache import cache
         from asgiref.sync import async_to_sync
         ChatParticipant.objects.create(chat=chat,user=user,**kwargs)
-        print("onit!!",chat.name,user.name)
+        print("on_sending_join_chat!!",chat.name,user.name)
         try:
             channel_name = cache.get(f"user_channel_{user.id}")
             print(channel_name)
