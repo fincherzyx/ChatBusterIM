@@ -23,6 +23,7 @@ build:
     - agile
     - feature-manager
     - align
+    - daphne
   # TODO End: [Student] Set as only main
 
 unit-test:
@@ -62,4 +63,5 @@ deploy:
     - agile
     - feature-manager
     - align
+    - daphne
   # TODO End: [Student] Set as only main
