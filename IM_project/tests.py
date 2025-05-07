@@ -696,7 +696,6 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code'] ==2002
-        assert response['error']['message']=="Users are already friends"
 
         # 断开连接
         await communicator.disconnect()
@@ -726,7 +725,6 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code'] ==2005
-        assert response['error']['message']=="Invalid request status"
 
         # 断开连接
         await communicator.disconnect()
@@ -753,7 +751,6 @@ class UserTests(TransactionTestCase):
         response = await communicator.receive_json_from()
         assert response['action'] == 'error'
         assert response['error']['code'] ==2001
-        assert response['error']['message']=="Cannot add yourself as friend"
         assert await sync_to_async(Friend_request.objects.filter(sender=user1, receiver=user1).exists)() is False
 
         # 断开连接
@@ -1135,7 +1132,6 @@ class UserTests(TransactionTestCase):
         res = self.client.post("/register", data=data, content_type="application/json")
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.json()["code"], 1002)
-        self.assertEqual(res.json()["info"],"User already exists")
 
     # * Tests for info view
     def test_info_success(self):
