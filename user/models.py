@@ -10,7 +10,7 @@ from utils.utils_require import MAX_CHAR_LENGTH
 
 class User(models.Model):
     id = models.BigAutoField(primary_key=True)
-    name = models.CharField(max_length=MAX_CHAR_LENGTH, unique=True)
+    name = models.CharField(max_length=MAX_CHAR_LENGTH,unique=False)
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
     created_time = models.FloatField(default=utils_time.get_timestamp)
     email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
