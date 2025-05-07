@@ -48,7 +48,7 @@ def register(req: HttpRequest):
     )
 
     if UserManager.filter(name=username).exists():
-        return request_failed(1, "User already exists", status_code=400)
+        return request_failed(1, "用户已存在", status_code=400)
     else:
         try:
             avatar_file = update_avatar(req)
@@ -78,7 +78,7 @@ def login(req: HttpRequest):
         if user.password == password:
             return request_success({"token": generate_jwt_token(username)})
         else:
-            return request_failed(2, "Wrong password", status_code=401)
+            return request_failed(2, "密码错误", status_code=401)
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
 
