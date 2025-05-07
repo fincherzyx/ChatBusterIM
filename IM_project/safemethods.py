@@ -72,6 +72,14 @@ class FriendManager:
             FriendProfile.objects.get_or_create(owner= user2, friend = user1)
             chat, created = Chat.objects.get_or_create(name=f"{user1.id} & {user2.id}", chat_type= 'private')
             if not created:
+                chat_participant1 = ChatParticipant.objects.filter(chat=chat, user=user1)
+                chat_participant2 = ChatParticipant.objects.filter(chat=chat, user=user2)
+                chat_participant1.joined_at = get_timestamp()
+                chat_participant1.save()
+                chat_participant2.joined_at = get_timestamp()
+                chat_participant2.save()
+                chat.dismissed = False
+                chat.save()
                 from channels.layers import get_channel_layer
                 from asgiref.sync import async_to_sync
                 channel_name = cache.get(f"user_channel_{user1.id}")
@@ -88,8 +96,7 @@ class FriendManager:
                         "type": "join_chat_group",  # 对应 consumer 中的 handler 名
                         "chat_id": str(chat.id)
                     })
-                chat.dismissed = False
-                chat.save()
+
             else:
                 ChatManager.user_new_to_chat(user=user1, chat=chat)
                 ChatManager.user_new_to_chat(user=user2, chat=chat)
