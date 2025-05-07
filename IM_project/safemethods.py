@@ -6,6 +6,7 @@ from utils.utils_time import get_timestamp
 from utils.utils_exception import *
 from utils.utils_jwt import check_jwt_token
 from functools import wraps
+from django.db import transaction
 import json
 
 
@@ -251,7 +252,7 @@ class ChatManager:
         print("on_sending_join_chat!!",chat.name,user.name)
         try:
             channel_name = cache.get(f"user_channel_{user.id}")
-            print(channel_name)
+            print(user.id,channel_name) 
             if channel_name:
                 channel_layer = get_channel_layer()
                 async_to_sync(channel_layer.send)(channel_name, {
@@ -498,6 +499,7 @@ class ChatManager:
             status.nickname = nickname
         status.save()
     @staticmethod
+    @transaction.atomic
     def create_group(owner, name, userlist=[], description=None):
         for user in userlist:
             if not FriendManager.are_friends(owner, user):

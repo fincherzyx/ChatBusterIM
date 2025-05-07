@@ -15,6 +15,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         for chat in chats:
             await self.channel_layer.group_add(f"chat_{chat.id}", self.channel_name)
         await sync_to_async(cache.set)(f"user_channel_{self.user.id}", self.channel_name)
+
         await self.get_chat_list()
     
     async def receive(self, text_data):
