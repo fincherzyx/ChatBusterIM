@@ -72,6 +72,22 @@ class FriendManager:
             FriendProfile.objects.get_or_create(owner= user2, friend = user1)
             chat, created = Chat.objects.get_or_create(name=f"{user1.id} & {user2.id}", chat_type= 'private')
             if not created:
+                from channels.layers import get_channel_layer
+                from asgiref.sync import async_to_sync
+                channel_name = cache.get(f"user_channel_{user1.id}")
+                if channel_name:
+                    channel_layer = get_channel_layer()
+                    async_to_sync(channel_layer.send)(channel_name, {
+                        "type": "join_chat_group",  # 对应 consumer 中的 handler 名
+                        "chat_id": str(chat.id)
+                    })
+                channel_name = cache.get(f"user_channel_{user2.id}")
+                if channel_name:
+                    channel_layer = get_channel_layer()
+                    async_to_sync(channel_layer.send)(channel_name, {
+                        "type": "join_chat_group",  # 对应 consumer 中的 handler 名
+                        "chat_id": str(chat.id)
+                    })
                 chat.dismissed = False
                 chat.save()
             else:
