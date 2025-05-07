@@ -7,7 +7,7 @@ MEMBER=0
 ADMIN=1
 OWNER=2
 
-class cache:
+class Cache:
     _cache = {}
 
     @classmethod
@@ -21,3 +21,5 @@ class cache:
     @classmethod
     def delete(cls, key):
         cls._cache.pop(key, None)
+        
+cache = Cache()
