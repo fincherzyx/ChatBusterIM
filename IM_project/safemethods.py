@@ -1,3 +1,4 @@
+from asyncio import sleep
 from user.models import *
 from chat.models import *
 from utils.utils_constant import *
@@ -248,13 +249,19 @@ class ChatManager:
         from django.core.cache import cache
         from asgiref.sync import async_to_sync
         ChatParticipant.objects.create(chat=chat,user=user,**kwargs)
-        channel_name = cache.get(f"user_channel_{user.id}")
-        if channel_name:
-            channel_layer = get_channel_layer()
-            async_to_sync(channel_layer.send)(channel_name, {
-                "type": "join_chat_group",  # 对应 consumer 中的 handler 名
-                "chat_id": str(chat.id)
-            })
+        print("onit!!",chat.name,user.name)
+        try:
+            channel_name = cache.get(f"user_channel_{user.id}")
+            print(channel_name)
+            if channel_name:
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.send)(channel_name, {
+                    "type": "join_chat_group",  # 对应 consumer 中的 handler 名
+                    "chat_id": str(chat.id)
+                })
+        except:
+            print("Error!!!!!!!!")
+        return
 
     @staticmethod
     def get_friend_chat(user1, user2):

@@ -19,7 +19,7 @@ class Chat(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=MAX_CHAR_LENGTH, blank=True, null=True)  # 群聊名称
     chat_type = models.CharField(max_length=10, choices=CHAT_TYPE, default='private')
-    created_time = models.FloatField(default=utils_time.get_timestamp())
+    created_time = models.FloatField(default=utils_time.get_timestamp)
     dismissed = models.BooleanField(default=False)  # 是否已解散
 
     def __str__(self):
@@ -32,7 +32,7 @@ class ChatParticipant(models.Model):
         OWNER = 2, 'Owner'
     chat = models.ForeignKey(Chat, on_delete=models.CASCADE, db_index=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, db_index=True)
-    joined_at = models.FloatField(default=utils_time.get_timestamp())  # 加入时间
+    joined_at = models.FloatField(default=utils_time.get_timestamp)  # 加入时间
     is_admin = models.IntegerField(choices = AdminLevel.choices, default=MEMBER)  # 是否管理员
     nickname = models.CharField(max_length=50, null = True, blank = True)  # 群内备注
     pinned = models.BooleanField(default=False)           # 置顶

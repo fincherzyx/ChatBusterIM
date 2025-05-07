@@ -12,7 +12,7 @@ class User(models.Model):
     id = models.BigAutoField(primary_key=True)
     name = models.CharField(max_length=MAX_CHAR_LENGTH, unique=True)
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
-    created_time = models.FloatField(default=utils_time.get_timestamp())
+    created_time = models.FloatField(default=utils_time.get_timestamp)
     email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
     avatar = models.ImageField(upload_to='avatar/', default='avatar/default.png')
     # id, BigAutoField, primary_key=True
@@ -46,7 +46,7 @@ class User(models.Model):
 class Friend(models.Model):
     user1 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user1')
     user2 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user2')
-    created_at = models.FloatField(default= utils_time.get_timestamp())
+    created_at = models.FloatField(default= utils_time.get_timestamp)
 
     class Meta:
         unique_together = ('user1', 'user2')
@@ -121,7 +121,7 @@ class Friend_request(models.Model):
     id = models.BigAutoField(primary_key=True)
     sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sender")
     receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="receiver")
-    created_time = models.FloatField(default=utils_time.get_timestamp())
+    created_time = models.FloatField(default=utils_time.get_timestamp)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default= "ongoing")
     # id, BigAutoField, primary_key=True
     # sender, ForeignKey to User, on_delete=CASCADE, related_name="sender"

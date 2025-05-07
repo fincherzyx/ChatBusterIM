@@ -1,3 +1,4 @@
+import asyncio
 import random
 from wsgiref import headers
 from django.test import TestCase, Client, TransactionTestCase
@@ -541,6 +542,38 @@ class UserTests(TransactionTestCase):
         response = await invitee.receive_json_from()
         assert response['action'] == 'join_chat_group'
         await sender.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
+    async def test_async_user_new_to_chat(self):
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+        token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]
+
+        # 先让用户2连接websocket
+        receiver = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await receiver.connect()
+        assert connected
+        await asyncio.sleep(0.1)
+        # 用户1创建群聊,这会触发user_new_to_chat
+        headers = self.generate_header(user1.name)
+        data = {"name":"test_async_chat", "userlist":[user2.name]}
+        res = await sync_to_async(self.client.post)("/group/create", 
+            content_type="application/json", 
+            **headers, 
+            data=json.dumps(data))
+
+        assert res.status_code == 200
+        
+        # 验证user2是否收到websocket消息
+        _ = await receiver.receive_json_from()  # 连接时的chat list 
+        response = await receiver.receive_json_from()
+        assert response['action'] == 'join_chat_group'
+
+        # 检查数据库
+        chat = await sync_to_async(Chat.objects.get)(name="test_async_chat")
+        profile = await sync_to_async(ChatParticipant.objects.get)(chat=chat, user=user2)
+        assert profile is not None
+
+        await receiver.disconnect()
 
     @pytest.mark.asyncio
     @pytest.mark.django_db(transaction=True)
