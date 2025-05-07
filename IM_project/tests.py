@@ -184,6 +184,62 @@ class UserTests(TransactionTestCase):
         await sender.disconnect()
     @pytest.mark.asyncio
     @pytest.mark.django_db(transaction=True)
+    async def test_removed_member_no_longer_receives_messages(self):
+        # 1. 建立WebSocket连接
+        token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]  # 群主
+        token2 = self.generate_header(user3.name)['HTTP_AUTHORIZATION'].split(' ')[1]  # 要被踢的人
+        
+        # 群主的websocket连接
+        owner_ws = WebsocketCommunicator(application, f"/ws/chat/?token={token1}")
+        connected, _ = await owner_ws.connect()
+        assert connected
+        
+        # 要被踢的成员的websocket连接
+        member_ws = WebsocketCommunicator(application, f"/ws/chat/?token={token2}")
+        connected, _ = await member_ws.connect()
+        assert connected
+        
+        # 等待连接完成
+        await asyncio.sleep(0.1)
+        
+        # 2. 群主将user3踢出群聊
+        headers = self.generate_header(user1.name)
+        data = {"chat_id": str(group1.id), "user_to_remove": user3.name}
+        res = await sync_to_async(self.client.post)("/group/remove", 
+            content_type="application/json",
+            **headers,
+            data=json.dumps(data))
+        
+        assert res.status_code == 200
+        assert res.json()["code"] == 0
+        
+        # 3. 群主发送一条消息
+        await owner_ws.send_json_to({
+            "action": "send_message",
+            "chat_id": str(group1.id),
+            "content": "你看不到这条消息"
+        })
+        
+        # 4. 检查被踢出的成员是否还能收到消息
+        try:
+            _ = await member_ws.receive_json_from()  # 连接时的chat list
+            response = await member_ws.receive_json_from()
+            assert False, "Removed member should not receive any messages"
+        except asyncio.TimeoutError:
+            # 预期会超时，因为被踢出的成员不应该收到消息
+            pass
+        
+        # 5. 确认群主能正常发送消息
+        _ = await owner_ws.receive_json_from()  # 连接时的chat list
+        response = await owner_ws.receive_json_from()
+        assert response['action'] == 'send_message'
+        assert response['status'] == 'success'
+        
+        # 清理连接
+        await owner_ws.disconnect()
+        await member_ws.disconnect()
+    @pytest.mark.asyncio
+    @pytest.mark.django_db(transaction=True)
     async def test_send_message_success(self):
         token1 = self.generate_header(user1.name)['HTTP_AUTHORIZATION'].split(' ')[1]
         token2 = self.generate_header(user2.name)['HTTP_AUTHORIZATION'].split(' ')[1]

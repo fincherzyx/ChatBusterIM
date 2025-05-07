@@ -582,6 +582,12 @@ class ChatManager:
         if profile1.is_admin <= profile2.is_admin:
             raise ChatError.throw(3006)
         ChatParticipant.objects.get(user=participant, chat=chat).delete()
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        channel_name = cache.get(f"user_channel_{participant.id}")
+        if channel_name:
+            channel_layer = get_channel_layer()
+            async_to_sync(channel_layer.group_discard)(f"chat_{chat.id}", channel_name)
         return
     @staticmethod
     def group_set_admin(user, chat, participant_list, action):
