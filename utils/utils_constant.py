@@ -1,6 +1,6 @@
 # from user.models import User
 # NULLUSER, created = User.objects.get_or_create(name="NULLUSER", password="nulluser",email="null@user.com")
-ANONYMOUS_USERNAME="Anonymous"
+ANONYMOUS_USERNAME="用户已注销"
 SUCCESS= [2000,'success']
 USER_NOTFOUND = [4007, 'User not Found']
 MEMBER=0 

@@ -26,16 +26,13 @@ class User(models.Model):
         indexes = [models.Index(fields=["name"])]
 
     def serialize(self):
-        if self.name != ANONYMOUS_USERNAME:
-            return {
-                "id": self.id,
-                "username": self.name,
-                "createdAt": self.created_time,
-                "email": self.email,
-                "avatar": self.avatar.url,
-            }
-        else:
-            raise ValueError("Invalid User")
+        return {
+            "id": self.id,
+            "username": self.name,
+            "createdAt": self.created_time,
+            "email": self.email,
+            "avatar": self.avatar.url,
+        }
     def friendlist(self):
         friendships = Friend.objects.filter(Q(user1=self) | Q(user2=self))
         return [f.user2.serialize() if f.user1 == self else f.user1.serialize() for f in friendships]
