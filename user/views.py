@@ -292,11 +292,7 @@ def set_anonymous(req:HttpRequest):
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)
     try:
-        user.name = ANONYMOUS_USERNAME
-        user.password = ""
-        user.email = ""
-        user.avatar = "avatar/default.png"
-        user.save()
+        UserManager.abandon(user=user)
         return request_success()
     except UserError as e:
         return request_failed(e.code,e.message, status_code=401)

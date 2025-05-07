@@ -55,7 +55,67 @@ class UserManager:
         except User.DoesNotExist:
             # 如果不存在，则创建一个匿名用户
             return User.objects.create(name= ANONYMOUS_USERNAME, password="")
-
+    @staticmethod
+    def abandon(user):
+        try:
+            # 1. 删除该用户的好友请求记录（双向）
+            Friend_request.objects.filter(sender=user).delete()
+            Friend_request.objects.filter(receiver=user).delete()
+            
+            # 2. 删除该用户的标签
+            Tag.objects.filter(owner=user).delete()
+            
+            # 3. 删除与该用户相关的好友关系
+            # 获取该用户的所有好友关系
+            user1_friends = Friend.objects.filter(user1=user)
+            user2_friends = Friend.objects.filter(user2=user)
+            
+            # 删除相关的好友资料
+            FriendProfile.objects.filter(owner=user).delete()
+            FriendProfile.objects.filter(friend=user).delete()
+            
+            # 删除好友关系
+            user1_friends.delete()
+            user2_friends.delete()
+            
+            # 4. 处理聊天相关数据
+            # 获取用户参与的所有聊天
+            participant_records = ChatParticipant.objects.filter(user=user)
+            for participant in participant_records:
+                chat = participant.chat
+                if chat.chat_type == 'private':
+                    # 私聊直接标记为已解散
+                    chat.dismissed = True
+                    chat.save()
+                elif chat.chat_type == 'group':
+                    # 如果是群主，解散群聊
+                    try:
+                        group_info = GroupInfo.objects.get(chat=chat)
+                        if group_info.owner == user:
+                            participant.delete()
+                            chat.dismissed = True
+                            chat.save()
+                        else:
+                            # 如果不是群主，删除用户在群聊中的参与记录
+                            participant.delete()
+                    except GroupInfo.DoesNotExist:
+                        pass
+            
+            # 5. 删除用户的消息状态记录
+            UserMessageStatus.objects.filter(user=user).delete()
+            
+            # 7. 最后，将用户转换为匿名用户
+            user.name = ANONYMOUS_USERNAME
+            user.password = ""
+            user.email = ""
+            user.avatar = "avatar/default.png"
+            user.save()
+            
+            return True
+        except Exception as e:
+            print(f"Error in abandon user: {str(e)}")
+            return False
+    
 class FriendManager:
     @staticmethod
     def make_friends(user_a, user_b):
