@@ -14,5 +14,6 @@ urlpatterns = [
     path("tag/set",views.init_tag),
     path("tag/get",views.get_tag),
     path("tag/list",views.get_tag_list),
+    path("deregister",views.set_anonymous)
 ]
 

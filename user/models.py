@@ -10,7 +10,7 @@ from utils.utils_require import MAX_CHAR_LENGTH
 
 class User(models.Model):
     id = models.BigAutoField(primary_key=True)
-    name = models.CharField(max_length=MAX_CHAR_LENGTH, unique=True)
+    name = models.CharField(max_length=MAX_CHAR_LENGTH,unique=False)
     password = models.CharField(max_length=MAX_CHAR_LENGTH)
     created_time = models.FloatField(default=utils_time.get_timestamp)
     email = models.EmailField(max_length=MAX_CHAR_LENGTH, blank=True)
@@ -26,16 +26,13 @@ class User(models.Model):
         indexes = [models.Index(fields=["name"])]
 
     def serialize(self):
-        if self.name != ANONYMOUS_USERNAME:
-            return {
-                "id": self.id,
-                "username": self.name,
-                "createdAt": self.created_time,
-                "email": self.email,
-                "avatar": self.avatar.url,
-            }
-        else:
-            raise ValueError("Invalid User")
+        return {
+            "id": self.id,
+            "username": self.name,
+            "createdAt": self.created_time,
+            "email": self.email,
+            "avatar": self.avatar.url,
+        }
     def friendlist(self):
         friendships = Friend.objects.filter(Q(user1=self) | Q(user2=self))
         return [f.user2.serialize() if f.user1 == self else f.user1.serialize() for f in friendships]

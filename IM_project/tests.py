@@ -1943,6 +1943,14 @@ class UserTests(TransactionTestCase):
         self.assertTrue(res.json()["url"].endswith("test.txt"))
         default_storage.delete(MEDIA_ROOT + '/' + res.json()["url"])
 
+    def test_abandon(self):
+        headers = self.generate_header("Ashitemaru")
+        res = self.client.post("/deregister", content_type="application/json",**headers)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["code"], 0)
+        user1.refresh_from_db()
+        self.assertEqual(user1.name, ANONYMOUS_USERNAME)
+
     # def test_get_message_unread(self):
     #     headers = self.generate_header("Ashitemaru3")
     #     data = {"message_id": str(msg131.id)}

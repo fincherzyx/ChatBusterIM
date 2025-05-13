@@ -282,3 +282,17 @@ def save_avatar(avatar_file, user: User):
         default_storage.delete(user.avatar.path)
     default_storage.save(file_path, avatar_file)
     return file_path
+
+# @CheckRequire
+def set_anonymous(req:HttpRequest):
+    if req.method != "POST":
+        return BAD_METHOD
+    try:
+        user = UserManager.get_by_jwt(req)
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
+    try:
+        UserManager.abandon(user=user)
+        return request_success()
+    except UserError as e:
+        return request_failed(e.code,e.message, status_code=401)
